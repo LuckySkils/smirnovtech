@@ -169,8 +169,23 @@ final class OperationChat
         $this->report($classified);
     }
 
+    /**
+     * SPEC v1.6 п. 5: ответ «Другое» без текста — модель не вызываем. Операция остаётся «нужно уточнение»,
+     * вопрос остаётся открытым, поэтому следующее сообщение — ответ своими словами — уходит в модель.
+     */
+    public function askOwnWords(Operation $op): void
+    {
+        $this->say('info', $this->classifier->questions()->ownWords().'.', $op->seed->id);
+    }
+
     private function answer(Operation $op, string $text): void
     {
+        if ($this->classifier->questions()->isOther($text)) {
+            $this->askOwnWords($op);
+
+            return;
+        }
+
         $question = $this->questionOf($op);
         $op = $this->classifier->withAnswer($op, $question->about, $text);
         $classified = $this->classifier->classify($op, $this->baseline);
@@ -197,11 +212,14 @@ final class OperationChat
             return;
         }
 
-        // SPEC v1.4: этап — по правилу задания (task), механика — summary модели или подпись purchase_kind.
+        // SPEC v1.4: этап — по правилу задания (task), что купили — summary модели или подпись purchase_kind.
         // Второй вид показывает плашка в режиме разработчика.
-        $text = "Операция {$this->number($op)} · ".self::money($op->seed->amount).': '.$c->taskStage->label()
-            .' · '.($c->summary ?? $c->facts->purchaseKind->label()).'. Почему: '.$c->rationale;
-        $this->say('analysis', $text, $id);
+        $what = $c->summary ?? $c->facts->purchaseKind->label();
+        $head = "Операция {$this->number($op)} · ".self::money($op->seed->amount).': ';
+        $text = $head.$c->taskStage->label().' · '.$what.'. Почему: '.$c->rationale;
+        // SPEC v1.6 п. 3: в простом режиме — фраза кода про этап + summary, без пояснения модели.
+        $simple = $head.($c->taskReason ?? $c->taskStage->label()).' · '.$what.'.';
+        $this->state->addChat('system', 'analysis', $text, $id, null, $simple);
 
         if ($op->status === OperationStatus::NeedsClarification) {
             $q = $c->questions[0] ?? null;

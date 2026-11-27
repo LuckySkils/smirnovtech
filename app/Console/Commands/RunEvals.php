@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Ai\BannedTerms;
 use App\Ai\LlmClient;
 use App\Ai\OperationClassifier;
 use App\Ai\ResponseValidator;
@@ -67,7 +68,16 @@ class RunEvals extends Command
             for ($i = 1; $i <= $runs; $i++) {
                 $result = $classifier->classify($start, $baseline);
                 $failures = $this->check($case['expect'], $start, $result);
-                $results[] = ['op' => $result, 'desc' => $this->describe($result), 'failures' => $failures];
+                if (isset($case['then_answer'])) {
+                    // SPEC v1.6 п. 5, кейс 8: первый шаг — реальная модель, ответ «Другое» обрабатывает код.
+                    [$result, $more] = $this->thenAnswer($case, $classifier, $baseline, $result);
+                    $failures = [...$failures, ...$more];
+                }
+                $desc = $this->describe($result);
+                if (isset($case['then_answer'])) {
+                    $desc = 'ответ «'.$case['then_answer'].'» → '.($this->lastReply !== null ? 'модель не вызывалась, код: «'.$this->cell($this->lastReply).'»; ' : '').$desc;
+                }
+                $results[] = ['op' => $result, 'desc' => $desc, 'failures' => $failures];
                 $this->line(sprintf('  %-3s run %d: %s', $case['id'], $i, $failures === [] ? 'OK' : 'FAIL — '.implode('; ', $failures)));
             }
             $rows[] = ['case' => $case, 'results' => $results];
@@ -82,6 +92,52 @@ class RunEvals extends Command
 
         return $passed === count($rows) ? self::SUCCESS : self::FAILURE;
     }
+
+    /**
+     * Второй шаг кейса: ответ на вопрос кода. «Другое» — модель не вызывается, код просит описать своими словами
+     * (как OperationChat::answer). Проверки — по expect_after.
+     *
+     * @return array{0: Operation, 1: string[]}
+     */
+    private function thenAnswer(array $case, OperationClassifier $classifier, Baseline $baseline, Operation $first): array
+    {
+        $f = [];
+        $question = $first->status === OperationStatus::NeedsClarification ? ($first->classification?->questions[0] ?? null) : null;
+        if ($question === null) {
+            return [$first, ['после первого шага нет вопроса (статус '.$first->status->value.')']];
+        }
+        if (! in_array($case['then_answer'], $question->options, true)) {
+            $f[] = 'у вопроса нет варианта «'.$case['then_answer'].'»';
+        }
+
+        $reply = null;
+        if ($classifier->questions()->isOther($case['then_answer'])) {
+            $after = $first;
+            $reply = $classifier->questions()->ownWords();
+        } else {
+            $after = $classifier->classify($classifier->withAnswer($first, $question->about, $case['then_answer']), $baseline);
+        }
+
+        $e = $case['expect_after'] ?? [];
+        if (isset($e['status']) && $after->status->value !== $e['status']) {
+            $f[] = 'статус '.$after->status->value.' ≠ '.$e['status'];
+        }
+        if (! empty($e['not_counted']) && $after->counts()) {
+            $f[] = 'операция разнесена';
+        }
+        if (! empty($e['asks_more'])) {
+            $hasQuestion = ($after->classification?->questions ?? []) !== [];
+            if (! $hasQuestion && trim((string) $reply) === '') {
+                $f[] = 'нет ни вопроса, ни просьбы описать';
+            }
+        }
+
+        $this->lastReply = $reply;
+
+        return [$after, $f];
+    }
+
+    private ?string $lastReply = null;
 
     /** @return array{0: string, 1: string[]} что получили, что не прошло */
     private function runSlot(array $case, Baseline $baseline, SlotMatcher $matcher): array
@@ -167,6 +223,16 @@ class RunEvals extends Command
             }
         }
 
+        // SPEC v1.6 п. 6: язык для руководителя — в rationale и summary нет запрещённых терминов.
+        if ($c !== null && $after->status !== OperationStatus::Error) {
+            $banned = new BannedTerms;
+            foreach (['rationale' => $rationale, 'summary' => is_array($raw) && is_string($raw['summary'] ?? null) ? $raw['summary'] : ''] as $field => $text) {
+                if ($found = $banned->find($text)) {
+                    $f[] = "в {$field} термины: ".implode(', ', $found);
+                }
+            }
+        }
+
         $in = function (string $key, ?string $actual) use ($expect, &$f) {
             if (isset($expect[$key]) && ! in_array($actual, $expect[$key], true)) {
                 $f[] = "{$key}: ".($actual ?? 'null').' ∉ {'.implode(', ', $expect[$key]).'}';
@@ -235,7 +301,9 @@ class RunEvals extends Command
             "- Итог: кейсов пройдено на всех прогонах — **{$green}/".count($rows)."**, успешных прогонов — {$total}/{$all}",
             '',
             'Проверки — кодом (`app/Console/Commands/RunEvals.php`). `rationale` проверяется только на непустоту и отсутствие сумм, по смыслу его читает человек. '
-                .'`summary` (SPEC v1.4) — в каждом прогоне с фактами (кроме scope_violation и выбора слота): непустая, ≤ 80 символов, без цифр.',
+                .'`summary` (SPEC v1.4) — в каждом прогоне с фактами (кроме scope_violation и выбора слота): непустая, ≤ 80 символов, без цифр. '
+                .'SPEC v1.6: в `rationale` и `summary` нет запрещённых терминов (`resources/methodology/banned-terms.json`); вопрос — канонический, от кода; '
+                .'кейс 8 — первый шаг реальной моделью, ответ «Другое» обрабатывает код без модели.',
             '',
             '| Кейс | Ожидание | Что получили | Прошло |',
             '|---|---|---|---|',
@@ -252,7 +320,9 @@ class RunEvals extends Command
                 fn ($text, $n) => (count($counts) > 1 ? "{$n}× " : '').$text,
                 array_keys($counts), $counts,
             ));
-            $md[] = '| **'.$case['id'].'** '.$this->cell($case['title']).' | '.$this->cell($this->expectation($case['expect']))
+            $expectText = $this->expectation($case['expect'])
+                .(isset($case['then_answer']) ? '; затем ответ «'.$case['then_answer'].'» → '.$this->expectation($case['expect_after'] ?? []) : '');
+            $md[] = '| **'.$case['id'].'** '.$this->cell($case['title']).' | '.$this->cell($expectText)
                 .' | '.$gotText.' | '.$this->passes($row)."/{$runs} |";
         }
 
