@@ -28,7 +28,7 @@ class ScenarioCalculatorTest extends TestCase
         return new ScenarioInput($profit, $shares, $conv, $avgNew, $avgDev);
     }
 
-    private function run(ScenarioInput $in, ?Decomposition $base = null): ScenarioResult
+    private function scenario(ScenarioInput $in, ?Decomposition $base = null): ScenarioResult
     {
         return (new ScenarioCalculator)->calculate($base ?? $this->base(), $this->baseline(), $in);
     }
@@ -52,7 +52,7 @@ class ScenarioCalculatorTest extends TestCase
     #[DataProvider('scenarios')]
     public function test_scenario(int $profit, ?array $shares, int $avgNew, int $t, int $new, int $clients, int $leads, int $ret, int $retDev, int $devUnits): void
     {
-        $r = $this->run($this->input($profit, $shares, avgNew: $avgNew));
+        $r = $this->scenario($this->input($profit, $shares, avgNew: $avgNew));
         $this->assertSame($t, $r->targetRevenue);
         $this->assertSame(0, $r->fixed);
         $this->assertSame($t, $this->v($r, 'revenue'));
@@ -67,7 +67,7 @@ class ScenarioCalculatorTest extends TestCase
 
     public function test_s0_reproduces_fact(): void
     {
-        $r = $this->run($this->input(4_500_000));
+        $r = $this->scenario($this->input(4_500_000));
         $this->assertSame(2_000_000, $this->v($r, 'development_revenue'));
         foreach ($r->values as $v) {
             $this->assertSame($v->fact, $v->value, $v->key);
@@ -77,7 +77,7 @@ class ScenarioCalculatorTest extends TestCase
 
     public function test_s1_details(): void
     {
-        $r = $this->run($this->input());
+        $r = $this->scenario($this->input());
         $this->assertSame(2_666_667, $this->v($r, 'development_revenue'));
         $this->assertSame(3500, $r->value('development_units')->deviationBp, '54 vs 40 = +35%');
         $this->assertSame(3333, $r->value('clients')->deviationBp);
@@ -88,7 +88,7 @@ class ScenarioCalculatorTest extends TestCase
 
     public function test_s2_leads_from_unrounded_clients(): void
     {
-        $r = $this->run($this->input(avgNew: 110_000));
+        $r = $this->scenario($this->input(avgNew: 110_000));
         $this->assertSame(728, $this->v($r, 'leads'), '727,3 → 728, а не 146 / 20% = 730');
         $this->assertSame(2167, $r->value('clients')->deviationBp);
         $this->assertSame(2133, $r->value('leads')->deviationBp);
@@ -97,7 +97,7 @@ class ScenarioCalculatorTest extends TestCase
 
     public function test_s3_details(): void
     {
-        $r = $this->run($this->input(shares: [6000, 2500, 1500]));
+        $r = $this->scenario($this->input(shares: [6000, 2500, 1500]));
         $this->assertSame(3_600_000, $this->v($r, 'development_revenue'));
         $this->assertSame(8000, $r->value('development_units')->deviationBp);
         $this->assertSame(['acquisition' => 6000, 'retention' => 2500, 'development' => 1500], array_intersect_key($r->shareBp, array_flip(['acquisition', 'retention', 'development'])));
@@ -108,7 +108,7 @@ class ScenarioCalculatorTest extends TestCase
     /** @return array<string, string[]> code => valueKeys */
     private function warnings(ScenarioInput $in): array
     {
-        $ws = (new ScenarioWarnings)->evaluate($this->base(), $this->run($in), self::THRESHOLDS);
+        $ws = (new ScenarioWarnings)->evaluate($this->base(), $this->scenario($in), self::THRESHOLDS);
         $out = [];
         foreach ($ws as $w) {
             $this->assertInstanceOf(Warning::class, $w);
@@ -159,7 +159,7 @@ class ScenarioCalculatorTest extends TestCase
 
     public function test_w5_when_new_share_grows(): void
     {
-        $ws = (new ScenarioWarnings)->evaluate($this->base(), $this->run($this->input(4_500_000, [8000, 1000, 1000])), self::THRESHOLDS);
+        $ws = (new ScenarioWarnings)->evaluate($this->base(), $this->scenario($this->input(4_500_000, [8000, 1000, 1000])), self::THRESHOLDS);
         $w5 = array_values(array_filter($ws, fn (Warning $w) => $w->code->value === 'W5'));
         $this->assertCount(1, $w5);
         $this->assertStringContainsString('доля новых 67% → 80%', $w5[0]->text);
@@ -184,7 +184,7 @@ class ScenarioCalculatorTest extends TestCase
         $base = $this->decompose($this->ops('expansion'), Policy::Methodology);
         $in = (new ScenarioCalculator)->defaultInput($base, $this->baseline());
         $this->assertSame(50_000, $in->avgDev);
-        $r = $this->run($in, $base);
+        $r = $this->scenario($in, $base);
         $this->assertNull($r->value('development_units')->fact, 'факт неизвестен');
         $this->assertNull($r->value('development_units')->deviationBp);
         $this->assertSame(50_000, $r->value('avg_dev')->fact);
@@ -193,13 +193,13 @@ class ScenarioCalculatorTest extends TestCase
     public function test_fixed_is_reactivation_plus_unallocated(): void
     {
         $base = $this->decompose($this->ops('lapsed'), Policy::Methodology);
-        $r = $this->run($this->input(4_500_000), $base);
+        $r = $this->scenario($this->input(4_500_000), $base);
         $this->assertSame(1_000_000, $r->fixed);
         $this->assertSame([12_000_000, 2_000_000, 3_000_000], [$this->v($r, 'new_revenue'), $this->v($r, 'retention_revenue'), $this->v($r, 'development_revenue')]);
         $this->assertSame(60, $this->v($r, 'development_units'));
 
         $unclear = $this->decompose($this->ops('unclear'), Policy::Methodology);
-        $this->assertSame(1_000_000, $this->run($this->input(), $unclear)->fixed);
+        $this->assertSame(1_000_000, $this->scenario($this->input(), $unclear)->fixed);
     }
 
     // --- Валидация входа ---
@@ -222,6 +222,6 @@ class ScenarioCalculatorTest extends TestCase
     public function test_invalid_input(int $profit, ?array $shares, int $conv, int $avgNew, int $avgDev): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->run(new ScenarioInput($profit, $shares, $conv, $avgNew, $avgDev));
+        $this->scenario(new ScenarioInput($profit, $shares, $conv, $avgNew, $avgDev));
     }
 }
