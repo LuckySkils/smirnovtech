@@ -68,7 +68,25 @@ final class OpenRouterClient implements LlmClient
 
         return [
             'type' => 'json_schema',
-            'json_schema' => ['name' => 'operation_facts', 'strict' => true, 'schema' => $schema],
+            'json_schema' => ['name' => 'operation_facts', 'strict' => true, 'schema' => self::forProvider($schema)],
         ];
+    }
+
+    /**
+     * Строгий режим провайдеров (Anthropic, Google) не принимает ограничения длины, шаблоны и количества элементов.
+     * Провайдеру уходит каркас схемы (типы, enum, required), полную схему проверяет ResponseValidator.
+     */
+    public static function forProvider(array $schema): array
+    {
+        foreach (['maxLength', 'minLength', 'pattern', 'maxItems', 'minItems'] as $k) {
+            unset($schema[$k]);
+        }
+        foreach ($schema as $k => $v) {
+            if (is_array($v)) {
+                $schema[$k] = self::forProvider($v);
+            }
+        }
+
+        return $schema;
     }
 }

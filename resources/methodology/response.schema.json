@@ -25,6 +25,6 @@
         }
       }
     },
-    "scope_violation": { "type": ["string", "null"], "enum": ["amount_change", "new_operation", "off_topic", null] }
+    "scope_violation": { "anyOf": [{ "type": "string", "enum": ["amount_change", "new_operation", "off_topic"] }, { "type": "null" }] }
   }
 }
