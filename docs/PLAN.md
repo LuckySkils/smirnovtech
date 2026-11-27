@@ -28,7 +28,7 @@ T3, T4 и T5 идут параллельно: файлы не пересекаю
 - Laravel 12 без стартер-кита, Inertia (`inertia-laravel` + `@inertiajs/react`), React, TypeScript, Vite.
 - Без БД: сессии, кеш и очереди не используют базу (`SESSION_DRIVER=file`, `CACHE_STORE=file`, `QUEUE_CONNECTION=sync`), миграций нет.
 - `GET /` отдаёт пустую страницу `Flow` с заголовком.
-- HTTP Basic Auth middleware на все маршруты: `BASIC_AUTH_USER` и `BASIC_AUTH_PASSWORD` из `.env`, пустые значения — доступ открыт. Сравнение через `hash_equals`. Feature-тест: 401 без логина, 200 с логином.
+- HTTP Basic Auth middleware на все маршруты, переменные `BASIC_AUTH_ENABLED` (по умолчанию `true`), `BASIC_AUTH_USER`, `BASIC_AUTH_PASSWORD`. Если включено, а логин или пароль пуст, — 401 всем. Если выключено — доступ открыт. Сравнение через `hash_equals`. Feature-тесты на все три режима.
 - `php artisan test` зелёный, `npm run build` проходит, `npx tsc --noEmit` без ошибок.
 - `Dockerfile` (FrankenPHP) + `docker-compose.yml` + `.env.example` с `LLM_*`. Docker локально не проверяется — его проверим на NAS в T8.
 
