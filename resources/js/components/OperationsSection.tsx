@@ -7,6 +7,11 @@ import OperationChat from './OperationChat';
 import OperationPlaque from './OperationPlaque';
 import { Badge, Section } from './ui';
 
+/** [«2 млн», «1 млн», «1 млн»] → «2 млн, 1 млн и 1 млн». */
+function joinRu(items: string[]): string {
+    return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} и ${items[items.length - 1]}`;
+}
+
 export default function OperationsSection({ props }: { props: FlowProps }) {
     const { isSimple } = useMode();
     const occupied = props.operations.filter((o) => o.userText !== null);
@@ -23,7 +28,7 @@ export default function OperationsSection({ props }: { props: FlowProps }) {
             )}
             {free.length > 0 && (
                 <p className="text-sm text-muted">
-                    Осталось описать: {free.length === 1 ? 'операцию' : 'операции'} на {free.map((o) => short(o.seed.amount)).join(' и ')}
+                    Осталось описать: {free.length === 1 ? 'операцию' : 'операции'} на {joinRu(free.map((o) => short(o.seed.amount)))}
                 </p>
             )}
             <OperationChat props={props} />

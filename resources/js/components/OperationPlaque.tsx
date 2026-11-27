@@ -50,7 +50,8 @@ export default function OperationPlaque({ op, props }: { op: Operation; props: F
                     <span>· {money(op.seed.amount, false)}</span>
                     {stage && facts && (
                         <span className="text-fg-soft">
-                            · {isSimple ? simpleStageName[stage] : labels.stage[stage]} · {labels.purchaseKind[facts.purchaseKind]}
+                            · {isSimple ? simpleStageName[stage] : labels.stage[stage]}
+                            {!(isSimple && facts.purchaseKind === 'unknown') && <> · {labels.purchaseKind[facts.purchaseKind]}</>}
                         </span>
                     )}
                 </button>
