@@ -1,0 +1,13 @@
+services:
+  app:
+    build: .
+    image: smirnovtech-revenue:latest
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    volumes:
+      - storage:/app/storage
+
+volumes:
+  storage:
