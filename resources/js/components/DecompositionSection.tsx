@@ -41,7 +41,8 @@ function useOpName(props: FlowProps): OpName {
 
 const opsText = (ids: string[], opName: OpName) => ids.map(opName).join(', ');
 
-export default function DecompositionSection({ props }: { props: FlowProps }) {
+/** `tableOnly` — только таблица CEO-метрик (простой режим, под «Подробнее»). */
+export default function DecompositionSection({ props, tableOnly = false }: { props: FlowProps; tableOnly?: boolean }) {
     const { busy, post } = usePost();
     const view = props.view;
     const d = props.decomposition[view];
@@ -59,6 +60,35 @@ export default function DecompositionSection({ props }: { props: FlowProps }) {
     );
 
     const rows = d.rows.filter((r) => r.stage !== 'reactivation' || view === 'methodology');
+
+    const table = (
+        <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[36rem] border-collapse text-sm">
+                <thead>
+                    <tr className="border-b border-line-strong text-left text-muted">
+                        <th className="py-2 pr-3 font-medium">Этап</th>
+                        <th className="py-2 pr-3 font-medium">Метрика (CEO)</th>
+                        <th className="py-2 pr-3 font-medium">Статус</th>
+                        <th className="py-2 text-right font-medium">Факт</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {rows.map((row) => (
+                        <StageRows key={row.stage} row={row} opName={opName} />
+                    ))}
+                    <FullRow label="Не разнесено">
+                        {money(d.unallocated, false)}
+                        {d.unallocatedOps.length > 0 && <span className="text-muted"> · выручка неподтверждённых операций: {opsText(d.unallocatedOps, opName)}</span>}
+                    </FullRow>
+                    <FullRow label="Итого" strong>
+                        Выручка {money(d.totalRevenue, false)} · Прибыль {money(d.totalProfit, false)} · Рентабельность {percent(d.marginBp)}
+                    </FullRow>
+                </tbody>
+            </table>
+        </div>
+    );
+
+    if (tableOnly) return table;
 
     return (
         <Section
@@ -112,30 +142,7 @@ export default function DecompositionSection({ props }: { props: FlowProps }) {
                 </div>
             )}
 
-            <div className="mt-4 overflow-x-auto">
-                <table className="w-full min-w-[36rem] border-collapse text-sm">
-                    <thead>
-                        <tr className="border-b border-line-strong text-left text-muted">
-                            <th className="py-2 pr-3 font-medium">Этап</th>
-                            <th className="py-2 pr-3 font-medium">Метрика (CEO)</th>
-                            <th className="py-2 pr-3 font-medium">Статус</th>
-                            <th className="py-2 text-right font-medium">Факт</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {rows.map((row) => (
-                            <StageRows key={row.stage} row={row} opName={opName} />
-                        ))}
-                        <FullRow label="Не разнесено">
-                            {money(d.unallocated, false)}
-                            {d.unallocatedOps.length > 0 && <span className="text-muted"> · выручка неподтверждённых операций: {opsText(d.unallocatedOps, opName)}</span>}
-                        </FullRow>
-                        <FullRow label="Итого" strong>
-                            Выручка {money(d.totalRevenue, false)} · Прибыль {money(d.totalProfit, false)} · Рентабельность {percent(d.marginBp)}
-                        </FullRow>
-                    </tbody>
-                </table>
-            </div>
+            {table}
 
             <StructureBar shareBp={d.shareBp} stageLabel={stageLabel} />
 
