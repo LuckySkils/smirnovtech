@@ -198,15 +198,10 @@ final class OperationChat
             return;
         }
 
-        $view = $this->state->view();
-        $stage = $view === Policy::Task ? $c->taskStage : $c->methodologyStage;
-        $other = $view === Policy::Task ? $c->methodologyStage : $c->taskStage;
+        // Этап — по текущему виду (в простом режиме всегда task); второй вид показывает плашка в режиме разработчика.
+        $stage = $this->state->view() === Policy::Task ? $c->taskStage : $c->methodologyStage;
         $text = "Операция {$this->number($op)} · ".self::money($op->seed->amount).': '.$stage->label()
-            .' — '.$c->facts->purchaseKind->label().'.';
-        if ($other !== $stage) {
-            $text .= ' '.($view === Policy::Task ? 'По методологии' : 'Как у вас принято').' — '.mb_strtolower($other->label()).'.';
-        }
-        $text .= ' Почему: '.$c->rationale;
+            .' · '.$c->facts->purchaseKind->label().'. Почему: '.$c->rationale;
         $this->say('analysis', $text, $id);
 
         if ($op->status === OperationStatus::NeedsClarification) {

@@ -61,6 +61,8 @@ Operation {                       // состояние в сессии
   ?string $overrideComment;
   ?string $scopeMessage;              // сообщение о scope_violation, факты не меняются
   ?LlmTrace $trace;                   // prompt, raw_response, attempts — для «Что ушло в модель»
+  ?string $userText;                  // v1.2 §5.3a: описание из чата; null — слот свободен.
+                                      // PromptBuilder берёт его вместо seed.originalText
 }
 
 Classification {
@@ -169,6 +171,8 @@ type FlowProps = {
   baseline: Baseline;                 // + marginBp, conversionBp, avgNew, crmDevAvg, targetRevenue
   rulebook: { id: string; text: string }[];
   operations: OperationView[];        // Operation без trace.prompt, если не demo; trace — свёрнутый блок
+  chat: ChatMessage[];                // v1.2 §5.3a: лента чата операций (в сессии)
+  slotsFree: string[];                // id слотов с userText = null
   view: 'task' | 'methodology';
   decomposition: { task: Decomposition; methodology: Decomposition };
   insights: { task: Insights; methodology: Insights };
@@ -177,6 +181,32 @@ type FlowProps = {
   errors?: Record<string, string>;
 };
 ```
+```ts
+type ChatMessage = {
+  id: string; role: 'user' | 'system';
+  kind: 'text' | 'info' | 'warning' | 'question' | 'analysis';
+  text: string;                       // готовый русский текст, без enum-кодов и opN
+  operationId: string | null;         // analysis/question/warning по операции
+  question: {                         // только kind = question
+    about: QuestionAbout | null;      // вопрос модели; null — выбор слота
+    text: string; options: string[];
+    candidates: string[] | null;      // выбор слота: id кандидатов, параллельно options
+    sourceText: string | null;        // выбор слота: исходное сообщение пользователя
+  } | null;
+  at: string;
+};
+```
+
+Чат (v1.2 §5.3a), все — redirect на `/`:
+- `POST /operations/message {text, operation_id?}` — throttle 20/мин. Без `operation_id`: ответ на ожидающий вопрос
+  модели, иначе сумма (AmountParser) → кандидаты-слоты → занять / SlotMatcher / вопрос «К какой операции это относится?».
+  С `operation_id`: ответ на вопрос этой операции или явный выбор свободного слота (сумма должна совпасть).
+- `POST /operations/example` — throttle 20/мин; свободные слоты заполняются текстами задания и разбираются.
+- `POST /operations/{id}/clear` — слот свободен (`Operation::fresh`), выручка уходит в «Не разнесено».
+
+`SlotMatcher::match(string $text, OperationSeed[] $candidates): SlotMatch {?slot, prompt, response, ?error}` —
+промпт `resources/methodology/slot-prompt.md`, схема `{"slot": enum кандидатов}` (title `slot_choice`, без null).
+
 Все POST из §7 возвращают redirect на `/` (стандарт Inertia), страница получает свежие props.
 `/scenario` сохраняет вход сценария в сессии. Смена вида (`/view`) сбрасывает пропорции на доли
 нового вида, потому что меняется база. Целевая прибыль, конверсия и чеки сохраняются.

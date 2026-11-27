@@ -5,6 +5,8 @@ namespace App\Console\Commands;
 use App\Ai\LlmClient;
 use App\Ai\OperationClassifier;
 use App\Ai\ResponseValidator;
+use App\Ai\SlotMatcher;
+use App\Domain\Decomposition\AmountParser;
 use App\Domain\Decomposition\Baseline;
 use App\Domain\Decomposition\Classification;
 use App\Domain\Decomposition\ClientStatus;
@@ -21,6 +23,7 @@ use Illuminate\Console\Command;
 /**
  * AI-кейсы SPEC §8.2: прогоняет evals/cases.json через настоящий OperationClassifier (LlmClient из контейнера),
  * проверяет ожидания кодом и пишет отчёт в docs/evals-report.md.
+ * Кейсы type = slot (SPEC §8.2, кейс 7) — выбор слота чата: сумма — AmountParser, слот — настоящий SlotMatcher.
  */
 class RunEvals extends Command
 {
@@ -32,7 +35,7 @@ class RunEvals extends Command
 
     protected $description = 'Прогнать AI-кейсы (SPEC §8.2) и записать docs/evals-report.md';
 
-    public function handle(OperationClassifier $classifier, LlmClient $llm, Baseline $baseline, StagePolicy $policy): int
+    public function handle(OperationClassifier $classifier, LlmClient $llm, Baseline $baseline, StagePolicy $policy, SlotMatcher $matcher): int
     {
         $runs = max(1, (int) $this->option('runs'));
         $cases = json_decode((string) file_get_contents($this->path($this->option('cases'))), true, flags: JSON_THROW_ON_ERROR)['cases'];
@@ -47,12 +50,24 @@ class RunEvals extends Command
 
         $rows = [];
         foreach ($cases as $case) {
+            if (($case['type'] ?? null) === 'slot') {
+                $results = [];
+                for ($i = 1; $i <= $runs; $i++) {
+                    [$desc, $failures] = $this->runSlot($case, $baseline, $matcher);
+                    $results[] = ['op' => null, 'desc' => $desc, 'failures' => $failures];
+                    $this->line(sprintf('  %-3s run %d: %s', $case['id'], $i, $failures === [] ? 'OK' : 'FAIL — '.implode('; ', $failures)));
+                }
+                $rows[] = ['case' => $case, 'results' => $results];
+
+                continue;
+            }
+
             $start = $this->initialOperation($case, $baseline, $policy);
             $results = [];
             for ($i = 1; $i <= $runs; $i++) {
                 $result = $classifier->classify($start, $baseline);
                 $failures = $this->check($case['expect'], $start, $result);
-                $results[] = ['op' => $result, 'failures' => $failures];
+                $results[] = ['op' => $result, 'desc' => $this->describe($result), 'failures' => $failures];
                 $this->line(sprintf('  %-3s run %d: %s', $case['id'], $i, $failures === [] ? 'OK' : 'FAIL — '.implode('; ', $failures)));
             }
             $rows[] = ['case' => $case, 'results' => $results];
@@ -66,6 +81,35 @@ class RunEvals extends Command
         $this->info("Кейсов пройдено на всех прогонах: {$passed}/".count($rows).". Отчёт: {$output}");
 
         return $passed === count($rows) ? self::SUCCESS : self::FAILURE;
+    }
+
+    /** @return array{0: string, 1: string[]} что получили, что не прошло */
+    private function runSlot(array $case, Baseline $baseline, SlotMatcher $matcher): array
+    {
+        $amount = (new AmountParser)->parse($case['text']);
+        if ($amount === null) {
+            return ['сумма не распознана', ['сумма не распознана']];
+        }
+        $candidates = array_values(array_filter(
+            array_map(fn (string $id) => $baseline->operation($id), $case['free']),
+            fn ($seed) => $seed->amount === $amount,
+        ));
+        $ids = array_map(fn ($s) => $s->id, $candidates);
+
+        if (count($candidates) === 1) {
+            $slot = $ids[0];
+            $desc = "кандидат один: {$slot} (без LLM)";
+        } elseif ($candidates === []) {
+            return ['кандидатов нет', ['кандидатов нет']];
+        } else {
+            $match = $matcher->match($case['text'], $candidates);
+            $slot = $match->slot;
+            $desc = 'кандидаты '.implode(', ', $ids).' → '.($slot === null ? 'вопрос «К какой операции?» ('.$this->cell((string) $match->error).')' : "slot = {$slot}");
+        }
+
+        $expected = $case['expect']['slot'];
+
+        return [$desc, $slot === $expected ? [] : ['slot: '.($slot ?? 'null')." ≠ {$expected}"]];
     }
 
     private function initialOperation(array $case, Baseline $baseline, StagePolicy $policy): Operation
@@ -189,7 +233,7 @@ class RunEvals extends Command
             $case = $row['case'];
             $got = [];
             foreach ($row['results'] as $r) {
-                $got[] = $this->describe($r['op']);
+                $got[] = $r['desc'];
             }
             $counts = array_count_values($got);
             $gotText = implode('<br>', array_map(
@@ -220,6 +264,9 @@ class RunEvals extends Command
         $md[] = '';
         foreach ($rows as $row) {
             $last = end($row['results'])['op'];
+            if ($last === null) {
+                continue; // кейсы выбора слота: пояснения у модели нет
+            }
             $raw = json_decode((string) ($last->trace['response'] ?? ''), true);
             $md[] = "- **{$row['case']['id']}**: ".$this->cell(is_array($raw) ? (string) ($raw['rationale'] ?? '—') : '— (нет валидного ответа)');
         }

@@ -90,6 +90,29 @@ export interface Operation {
     scopeMessage: string | null;
     error: string | null;
     trace: { prompt: string; response: string; attempts: number } | null;
+    /** Описание, введённое в чате (SPEC §5.3a); null — слот свободен. */
+    userText: string | null;
+}
+
+/** Вопрос в ленте чата: уточнение модели (about) или выбор слота (candidates + sourceText). */
+export interface ChatQuestion {
+    about: QuestionAbout | null;
+    text: string;
+    options: string[];
+    /** id слотов-кандидатов, параллельно options; null — вопрос модели. */
+    candidates: string[] | null;
+    /** Сообщение пользователя, для которого выбирается слот. */
+    sourceText: string | null;
+}
+
+export interface ChatMessage {
+    id: string;
+    role: 'user' | 'system';
+    kind: 'text' | 'info' | 'warning' | 'question' | 'analysis';
+    text: string;
+    operationId: string | null;
+    question: ChatQuestion | null;
+    at: string;
 }
 
 export interface Metric {
@@ -191,6 +214,10 @@ export interface FlowProps {
         operationStatus: Record<OperationStatus, string>;
     };
     operations: Operation[];
+    /** Лента чата операций (SPEC §5.3a). */
+    chat: ChatMessage[];
+    /** id слотов без описания из чата. */
+    slotsFree: string[];
     view: Policy;
     decomposition: Record<Policy, Decomposition>;
     insights: Record<Policy, Insights>;

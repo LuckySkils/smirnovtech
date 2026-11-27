@@ -121,6 +121,7 @@ export function newOperation(i: number): Operation {
         scopeMessage: null,
         error: null,
         trace: null,
+        userText: null,
     };
 }
 

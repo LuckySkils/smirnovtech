@@ -2,7 +2,7 @@
 // a — ничего не разобрано; b — вид task, op1/op2 подтверждены, op3 ждёт уточнения;
 // c — вид methodology: расхождение видов, конфликт с baseline, сценарий с предупреждениями;
 // d — ошибки: разбор упал, конфликт с baseline у предложения, ошибка валидации сценария.
-import type { Classification, FlowProps, Insights, Operation } from '../types';
+import type { ChatMessage, Classification, FlowProps, Insights, Operation } from '../types';
 import {
     baseline,
     decomposition,
@@ -17,7 +17,7 @@ import {
     warningText,
 } from './shared';
 
-const common = { baseline, rulebook, labels };
+const common = { baseline, rulebook, labels, chat: [] as ChatMessage[], slotsFree: [] as string[] };
 
 const NEW_SHARE = '67% выручки дают новые продажи: при падении притока выручка упадёт так же (низкая устойчивость)';
 const NO_RETENTION_METRICS = 'Без них нельзя оценить удержание: клиенты на начало периода, отток, конверсия в удержание';
@@ -319,4 +319,34 @@ const d: FlowProps = {
     errors: { shares: 'Сумма пропорций должна быть 100%, сейчас 105%' },
 };
 
-export const mocks: Record<string, FlowProps> = { a, b, c, d };
+// SPEC §5.3a: разобранные операции считаются описанными в чате (userText), неразобранные — свободными слотами.
+function withChat(p: FlowProps, chat: ChatMessage[] = []): FlowProps {
+    const operations = p.operations.map((o) => (o.status === 'new' ? o : { ...o, userText: o.userText ?? o.seed.originalText }));
+    return { ...p, operations, chat, slotsFree: operations.filter((o) => o.userText === null).map((o) => o.seed.id) };
+}
+
+const msg = (id: string, role: ChatMessage['role'], kind: ChatMessage['kind'], text: string, extra: Partial<ChatMessage> = {}): ChatMessage => ({
+    id,
+    role,
+    kind,
+    text,
+    operationId: null,
+    question: null,
+    at: '2026-11-27T10:00:00+03:00',
+    ...extra,
+});
+
+const chatB: ChatMessage[] = [
+    msg('m1', 'user', 'text', 'Клиенты продлевают годовое обслуживание, за год 2 млн'),
+    msg('m2', 'system', 'analysis', 'Операция 1 · 2 млн: Удержание — продление обслуживания. Почему: клиенты продлевают сервисный год по графику.', { operationId: 'op1' }),
+    msg('m3', 'user', 'text', 'продали на 3 млн'),
+    msg('m4', 'system', 'warning', 'Сумма 3 млн не совпадает ни с одной свободной операцией из задания (1 млн, 1 млн). В прототипе суммы за период зафиксированы — уточните, пожалуйста, описание.'),
+    msg('m5', 'user', 'text', 'старые клиенты повторно купили на 1 млн'),
+    msg('m6', 'system', 'analysis', 'Операция 3 · 1 млн: Неясно — неизвестно. Почему: не ясно, заменили клиенты оборудование или купили дополнительное.', { operationId: 'op3' }),
+    msg('m7', 'system', 'question', 'Эти клиенты заменили старое оборудование или купили дополнительное?', {
+        operationId: 'op3',
+        question: { about: 'purchase_kind', text: 'Эти клиенты заменили старое оборудование или купили дополнительное?', options: ['Заменили изношенное', 'Купили дополнительное', 'Давно у нас не покупали'], candidates: null, sourceText: null },
+    }),
+];
+
+export const mocks: Record<string, FlowProps> = { a: withChat(a), b: withChat(b, chatB), c: withChat(c), d: withChat(d) };
