@@ -3,7 +3,7 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
 export function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
     return (
-        <section className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm">
+        <section className="rounded-lg border border-line bg-surface p-5 shadow-sm shadow-black/20">
             <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="text-lg font-semibold">{title}</h2>
                 {aside}
@@ -16,9 +16,9 @@ export function Section({ title, aside, children }: { title: string; aside?: Rea
 type Variant = 'primary' | 'secondary' | 'ghost';
 
 const variants: Record<Variant, string> = {
-    primary: 'bg-gray-900 text-white hover:bg-gray-700',
-    secondary: 'border border-gray-300 bg-white text-gray-800 hover:bg-gray-50',
-    ghost: 'text-gray-600 hover:text-gray-900 underline-offset-2 hover:underline',
+    primary: 'bg-accent text-on-accent hover:bg-accent-hover',
+    secondary: 'border border-line-strong bg-surface text-fg-soft hover:bg-raised',
+    ghost: 'text-muted hover:text-fg underline-offset-2 hover:underline',
 };
 
 export function Button({ variant = 'secondary', className = '', ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
@@ -35,12 +35,12 @@ export function Button({ variant = 'secondary', className = '', ...rest }: Butto
 export function Tip({ text }: { text: string }) {
     return (
         <span className="group relative inline-block align-baseline">
-            <button type="button" className="ml-0.5 cursor-help text-gray-400 hover:text-gray-700" title={text} aria-label={text}>
+            <button type="button" className="ml-0.5 cursor-help text-muted hover:text-fg" title={text} aria-label={text}>
                 ⓘ
             </button>
             <span
                 role="tooltip"
-                className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden w-max max-w-xs -translate-x-1/2 rounded bg-gray-900 px-2 py-1 text-xs text-white group-focus-within:block group-hover:block"
+                className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden w-max max-w-xs -translate-x-1/2 rounded border border-line-strong bg-tooltip px-2 py-1 text-xs text-fg shadow-lg group-focus-within:block group-hover:block"
             >
                 {text}
             </span>
@@ -51,10 +51,10 @@ export function Tip({ text }: { text: string }) {
 type Tone = 'yellow' | 'red' | 'blue' | 'gray';
 
 const tones: Record<Tone, string> = {
-    yellow: 'border-amber-300 bg-amber-50 text-amber-900',
-    red: 'border-red-300 bg-red-50 text-red-900',
-    blue: 'border-sky-300 bg-sky-50 text-sky-900',
-    gray: 'border-gray-200 bg-gray-50 text-gray-700',
+    yellow: 'border-warn-line bg-warn-bg text-warn-fg',
+    red: 'border-danger-line bg-danger-bg text-danger-fg',
+    blue: 'border-info-line bg-info-bg text-info-fg',
+    gray: 'border-line bg-raised text-fg-soft',
 };
 
 export function Plaque({ tone, children }: { tone: Tone; children: ReactNode }) {
@@ -62,20 +62,20 @@ export function Plaque({ tone, children }: { tone: Tone; children: ReactNode }) 
 }
 
 export function Badge({ tone = 'gray', children }: { tone?: Tone | 'green'; children: ReactNode }) {
-    const cls = tone === 'green' ? 'bg-emerald-100 text-emerald-800' : tones[tone];
+    const cls = tone === 'green' ? 'bg-ok-bg text-ok-fg' : tones[tone];
     return <span className={`inline-block rounded-full border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap ${cls}`}>{children}</span>;
 }
 
 export function FieldError({ message }: { message?: string }) {
     if (!message) return null;
-    return <p className="mt-1 text-xs text-red-700">{message}</p>;
+    return <p className="mt-1 text-xs text-danger-fg">{message}</p>;
 }
 
 export function Spinner({ show }: { show: boolean }) {
     if (!show) return null;
     return (
-        <span className="inline-flex items-center gap-1 text-sm text-gray-500" role="status">
-            <span className="h-3 w-3 animate-spin rounded-full border-2 border-gray-300 border-t-gray-700" />
+        <span className="inline-flex items-center gap-1 text-sm text-muted" role="status">
+            <span className="h-3 w-3 animate-spin rounded-full border-2 border-line-strong border-t-fg" />
             Загрузка…
         </span>
     );
@@ -83,9 +83,9 @@ export function Spinner({ show }: { show: boolean }) {
 
 /** Цвета этапов: одинаковые в баре структуры и в легенде. */
 export const stageColor: Record<string, string> = {
-    acquisition: 'bg-sky-500',
+    acquisition: 'bg-info-bg0',
     retention: 'bg-emerald-500',
     development: 'bg-violet-500',
-    reactivation: 'bg-amber-500',
-    unclear: 'bg-gray-300',
+    reactivation: 'bg-warn-bg0',
+    unclear: 'bg-gray-500',
 };

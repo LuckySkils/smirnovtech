@@ -3,7 +3,8 @@ import { useState, type ReactNode } from 'react';
 import { formatValue, money, parseInput, percent, signedPercent, toInput } from '../lib/format';
 import { usePost } from '../lib/usePost';
 import type { FlowProps, ScenarioValue, ScenarioValueKey, Stage } from '../types';
-import { viewLabel } from './DecompositionSection';
+import { useMode } from '../lib/mode';
+import { useViewLabel } from './DecompositionSection';
 import { Button, FieldError, Section, Spinner } from './ui';
 
 const sourceStages: Stage[] = ['acquisition', 'retention', 'development'];
@@ -25,6 +26,8 @@ export default function ScenarioSection({ props }: { props: FlowProps }) {
     const { input, result, warnings, base } = scenario;
     const serverErrors = props.errors ?? {};
     const { busy, post } = usePost();
+    const { isSimple } = useMode();
+    const viewLabel = useViewLabel();
 
     const values = new Map(result.values.map((v) => [v.key, v]));
     const factOf = (k: ScenarioValueKey) => values.get(k)?.fact ?? null;
@@ -88,11 +91,11 @@ export default function ScenarioSection({ props }: { props: FlowProps }) {
 
     const flagged = new Set(warnings.flatMap((w) => w.valueKeys));
     const labelOf = (k: ScenarioValueKey) => values.get(k)?.label ?? k;
-    const inputCls = 'w-24 rounded-md border border-gray-300 px-2 py-1 text-right tabular-nums';
+    const inputCls = 'w-24 rounded-md border border-line-strong bg-raised px-2 py-1 text-right tabular-nums';
 
     return (
         <Section title="4. Сценарий к цели" aside={<Spinner show={busy} />}>
-            <p className="mb-4 text-sm text-gray-600">
+            <p className="mb-4 text-sm text-muted">
                 База сценария: вид «{viewLabel[base]}» (меняется переключателем в секции 3). Расчёт сверху вниз: цель → выручка → источники →
                 штуки → лиды.
             </p>
@@ -100,7 +103,7 @@ export default function ScenarioSection({ props }: { props: FlowProps }) {
             <div className="overflow-x-auto">
                 <table className="w-full min-w-[36rem] text-sm">
                     <thead>
-                        <tr className="text-left text-gray-500">
+                        <tr className="text-left text-muted">
                             <th className="py-1 pr-3 font-medium">Вход</th>
                             <th className="py-1 pr-3 font-medium" />
                             <th className="py-1 pr-3 text-right font-medium">факт</th>
@@ -120,7 +123,7 @@ export default function ScenarioSection({ props }: { props: FlowProps }) {
                                 {sourceNames.map((n, i) => (
                                     <label key={n} className="flex items-center gap-1">
                                         {n}
-                                        <input className="w-16 rounded-md border border-gray-300 px-2 py-1 text-right tabular-nums" inputMode="decimal" value={form.shares[i]} onChange={(e) => setShare(i, e.target.value)} />%
+                                        <input className="w-16 rounded-md border border-line-strong bg-raised px-2 py-1 text-right tabular-nums" inputMode="decimal" value={form.shares[i]} onChange={(e) => setShare(i, e.target.value)} />%
                                     </label>
                                 ))}
                                 {customShares ? (
@@ -128,7 +131,7 @@ export default function ScenarioSection({ props }: { props: FlowProps }) {
                                         сбросить к факту
                                     </Button>
                                 ) : (
-                                    <span className="text-xs text-gray-500">по умолчанию — доли выбранного вида</span>
+                                    <span className="text-xs text-muted">по умолчанию — доли выбранного вида</span>
                                 )}
                             </div>
                         </InputRow>
@@ -154,7 +157,7 @@ export default function ScenarioSection({ props }: { props: FlowProps }) {
             <div className="overflow-x-auto">
                 <table className="w-full min-w-[36rem] text-sm">
                     <thead>
-                        <tr className="border-b border-gray-300 text-left text-gray-500">
+                        <tr className="border-b border-line-strong text-left text-muted">
                             <th className="py-1.5 pr-3 font-medium">Величина</th>
                             <th className="py-1.5 pr-3 text-right font-medium">нужно</th>
                             <th className="py-1.5 pr-3 text-right font-medium">факт</th>
@@ -167,22 +170,22 @@ export default function ScenarioSection({ props }: { props: FlowProps }) {
                             if (!v) return null;
                             const hot = flagged.has(key);
                             return (
-                                <tr key={key} className={`border-b border-gray-100 ${hot ? 'bg-amber-50' : ''}`}>
+                                <tr key={key} className={`border-b border-line ${hot ? 'bg-warn-bg' : ''}`}>
                                     <td className="py-1.5 pr-3" style={{ paddingLeft: `${indent * 1.25}rem` }}>
                                         {v.label}
                                         {key === 'revenue' && (
-                                            <span className="text-xs text-gray-500">
+                                            <span className="text-xs text-muted">
                                                 {' '}
                                                 (= {money(input.targetProfit, false)} / {percent(b.marginBp)})
                                             </span>
                                         )}
-                                        {hint && <span className="text-xs text-gray-500"> ({hint})</span>}
+                                        {hint && <span className="text-xs text-muted"> ({hint})</span>}
                                     </td>
                                     <td className="py-1.5 pr-3 text-right tabular-nums">{formatValue(v.value, v.unit)}</td>
-                                    <td className="py-1.5 pr-3 text-right text-gray-600 tabular-nums">{v.fact === null ? 'факт неизвестен' : formatValue(v.fact, v.unit)}</td>
-                                    <td className={`py-1.5 text-right tabular-nums ${hot ? 'font-semibold text-amber-800' : ''}`}>
+                                    <td className="py-1.5 pr-3 text-right text-muted tabular-nums">{v.fact === null ? 'факт неизвестен' : formatValue(v.fact, v.unit)}</td>
+                                    <td className={`py-1.5 text-right tabular-nums ${hot ? 'font-semibold text-warn-fg' : ''}`}>
                                         {v.deviationBp === null ? '—' : signedPercent(v.deviationBp)}
-                                        {v.fact === null && v.deviationBp !== null && <span className="block text-xs font-normal text-gray-500">по выручке источника</span>}
+                                        {v.fact === null && v.deviationBp !== null && <span className="block text-xs font-normal text-muted">по выручке источника</span>}
                                     </td>
                                 </tr>
                             );
@@ -191,7 +194,7 @@ export default function ScenarioSection({ props }: { props: FlowProps }) {
                 </table>
             </div>
             {result.fixed > 0 && (
-                <p className="mt-2 text-sm text-gray-600">
+                <p className="mt-2 text-sm text-muted">
                     Возврат и не разнесено постоянны (как в факте): {money(result.fixed, false)}. На источники делится{' '}
                     {money(result.targetRevenue - result.fixed, false)}.
                 </p>
@@ -199,14 +202,14 @@ export default function ScenarioSection({ props }: { props: FlowProps }) {
 
             <h3 className="mt-5 mb-1 font-semibold">Предупреждения</h3>
             {warnings.length === 0 ? (
-                <p className="text-sm text-gray-500">Нет: сценарий опирается на факт.</p>
+                <p className="text-sm text-muted">Нет: сценарий опирается на факт.</p>
             ) : (
                 <ul className="space-y-2">
                     {warnings.map((w) => (
-                        <li key={w.code} className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                            <b>⚠ {w.code}.</b> {w.text}
+                        <li key={w.code} className="rounded-md border border-warn-line bg-warn-bg px-3 py-2 text-sm text-warn-fg">
+                            <b>⚠{isSimple ? '' : ` ${w.code}.`}</b> {w.text}
                             {w.valueKeys.length > 0 && (
-                                <div className="mt-0.5 text-xs text-amber-800">Сработало на: {w.valueKeys.map(labelOf).join(', ')}</div>
+                                <div className="mt-0.5 text-xs text-warn-fg">Сработало на: {w.valueKeys.map(labelOf).join(', ')}</div>
                             )}
                         </li>
                     ))}
@@ -234,13 +237,13 @@ function InputRow({
     children: ReactNode;
 }) {
     return (
-        <tr className="border-t border-gray-100 align-top">
+        <tr className="border-t border-line align-top">
             <td className="py-2 pr-3">{label}</td>
             <td className="py-2 pr-3">
                 {children}
                 <FieldError message={error} />
             </td>
-            <td className="py-2 pr-3 text-right text-gray-600 tabular-nums">{fact}</td>
+            <td className="py-2 pr-3 text-right text-muted tabular-nums">{fact}</td>
             <td className="py-2 text-right tabular-nums">{value?.deviationBp == null ? '' : signedPercent(value.deviationBp)}</td>
         </tr>
     );

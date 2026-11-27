@@ -1,8 +1,10 @@
 // §5.3 Карточка операции со всеми состояниями.
 import { useState } from 'react';
 import { count, money } from '../lib/format';
+import { useMode } from '../lib/mode';
 import { usePost } from '../lib/usePost';
 import type { ClientStatus, Facts, FlowProps, Operation, OperationStatus, PurchaseKind, Question } from '../types';
+import { useViewLabel } from './DecompositionSection';
 import { Badge, Button, FieldError, Plaque, Spinner } from './ui';
 
 type Labels = FlowProps['labels'];
@@ -24,6 +26,8 @@ interface Props {
 
 export default function OperationCard({ op, labels, errors }: Props) {
     const { busy, post } = usePost();
+    const { isSimple } = useMode();
+    const viewLabel = useViewLabel();
     const [describing, setDescribing] = useState(false);
     const [manual, setManual] = useState(false);
 
@@ -32,14 +36,16 @@ export default function OperationCard({ op, labels, errors }: Props) {
     const facts: Facts | null = op.overrideFacts ?? c?.facts ?? null;
     const isError = status === 'error';
     const showResult = c && (status === 'proposed' || status === 'confirmed' || status === 'overridden' || status === 'needs_clarification');
-    const canManual = status !== 'new' || isError;
+    const canManual = !isSimple && (status !== 'new' || isError);
+    // Номера правил (R1–R9) — только в режиме разработчика.
+    const ruleIds = !isSimple && c ? c.ruleIds : [];
 
     return (
-        <article className="rounded-lg border border-gray-200 p-4">
+        <article className="rounded-lg border border-line p-4">
             <header className="flex flex-wrap items-baseline justify-between gap-2">
                 <h3 className="font-semibold">
                     {seed.title} · {money(seed.amount)} ·{' '}
-                    <span className="font-normal text-gray-600">кол-во: {seed.quantity === null ? 'неизвестно' : count(seed.quantity)}</span>
+                    <span className="font-normal text-muted">кол-во: {seed.quantity === null ? 'неизвестно' : count(seed.quantity)}</span>
                 </h3>
                 <div className="flex items-center gap-2">
                     <Spinner show={busy} />
@@ -47,10 +53,10 @@ export default function OperationCard({ op, labels, errors }: Props) {
                 </div>
             </header>
 
-            <blockquote className="mt-2 border-l-2 border-gray-300 pl-3 text-gray-700">«{seed.originalText}»</blockquote>
+            <blockquote className="mt-2 border-l-2 border-line-strong pl-3 text-fg-soft">«{seed.originalText}»</blockquote>
 
             {op.history.length > 0 && (
-                <ul className="mt-2 space-y-1 text-sm text-gray-600">
+                <ul className="mt-2 space-y-1 text-sm text-muted">
                     {op.history.map((h, i) => (
                         <li key={i}>
                             {h.kind === 'description' ? 'Уточнение описания' : 'Ответ'}: «{h.text}»
@@ -62,13 +68,22 @@ export default function OperationCard({ op, labels, errors }: Props) {
             <div className="mt-3 space-y-3">
                 {op.scopeMessage && <Plaque tone="blue">{op.scopeMessage}</Plaque>}
 
-                {isError && (
+                {isError && !isSimple && (
                     <Plaque tone="red">
                         {op.error ?? 'Не удалось разобрать операцию.'} Доступен только ручной выбор.
                     </Plaque>
                 )}
 
-                {!isError && (
+                {isError && isSimple && (
+                    <div className="space-y-2">
+                        <Plaque tone="red">Не получилось разобрать. Попробуйте ещё раз или опишите операцию другими словами.</Plaque>
+                        <Button variant="primary" disabled={busy} onClick={() => post(`${base}/classify`)}>
+                            Попробовать ещё раз
+                        </Button>
+                    </div>
+                )}
+
+                {(!isError || isSimple) && (
                     <DescribeBlock
                         open={describing}
                         setOpen={setDescribing}
@@ -98,27 +113,27 @@ export default function OperationCard({ op, labels, errors }: Props) {
                 {showResult && facts && (
                     <div className="space-y-1 text-sm">
                         <p>
-                            <span className="text-gray-500">Факты{op.overrideFacts ? ' (выбраны вручную)' : ''}:</span> клиент —{' '}
+                            <span className="text-muted">Факты{op.overrideFacts ? ' (выбраны вручную)' : ''}:</span> клиент —{' '}
                             {labels.clientStatus[facts.clientStatus]} · покупка — {labels.purchaseKind[facts.purchaseKind]}
                             {facts.consumptionUnit && <> · юнит потребления — {facts.consumptionUnit}</>}
                         </p>
                         <p className="flex flex-wrap gap-x-6">
                             <span>
-                                По правилу задания: <b className="uppercase">{labels.stage[c.taskStage]}</b>
+                                {viewLabel.task}: <b className="uppercase">{labels.stage[c.taskStage]}</b>
                             </span>
                             <span>
-                                По методологии: <b className="uppercase">{labels.stage[c.methodologyStage]}</b>
-                                {c.ruleIds.length > 0 && <span className="text-gray-500"> ({c.ruleIds.join(', ')})</span>}
+                                {viewLabel.methodology}: <b className="uppercase">{labels.stage[c.methodologyStage]}</b>
+                                {ruleIds.length > 0 && <span className="text-muted"> ({ruleIds.join(', ')})</span>}
                             </span>
                         </p>
                         {c.rationale && (
                             <p>
-                                <span className="text-gray-500">Почему:</span> {c.rationale}
+                                <span className="text-muted">Почему:</span> {c.rationale}
                             </p>
                         )}
                         {op.overrideComment && (
                             <p>
-                                <span className="text-gray-500">Комментарий к ручному выбору:</span> {op.overrideComment}
+                                <span className="text-muted">Комментарий к ручному выбору:</span> {op.overrideComment}
                             </p>
                         )}
                     </div>
@@ -126,9 +141,9 @@ export default function OperationCard({ op, labels, errors }: Props) {
 
                 {c?.policyDiff && (
                     <Plaque tone="yellow">
-                        По правилу задания — {labels.stage[c.taskStage].toLowerCase()}, по методологии —{' '}
+                        {viewLabel.task} — {labels.stage[c.taskStage].toLowerCase()}, по методологии —{' '}
                         {labels.stage[c.methodologyStage].toLowerCase()}
-                        {c.ruleIds.length > 0 && ` (${c.ruleIds.join(', ')})`}.
+                        {ruleIds.length > 0 && ` (${ruleIds.join(', ')})`}.
                         {c.methodologyStage === 'development' && ' В CRM такие покупки стоит заводить в воронку развития.'}
                     </Plaque>
                 )}
@@ -148,7 +163,7 @@ export default function OperationCard({ op, labels, errors }: Props) {
                     </div>
                 )}
 
-                {(manual || isError) && (
+                {canManual && (manual || isError) && (
                     <ManualForm
                         labels={labels}
                         initial={facts}
@@ -159,14 +174,14 @@ export default function OperationCard({ op, labels, errors }: Props) {
                 )}
             </div>
 
-            {op.trace && (
+            {op.trace && !isSimple && (
                 <details className="mt-3 text-sm">
-                    <summary className="cursor-pointer text-gray-500">Что ушло в модель (попыток: {op.trace.attempts})</summary>
+                    <summary className="cursor-pointer text-muted">Что ушло в модель (попыток: {op.trace.attempts})</summary>
                     <div className="mt-2 space-y-2">
-                        <p className="text-gray-500">Промпт</p>
-                        <pre className="max-h-64 overflow-auto rounded bg-gray-50 p-2 text-xs whitespace-pre-wrap">{op.trace.prompt}</pre>
-                        <p className="text-gray-500">Ответ</p>
-                        <pre className="max-h-64 overflow-auto rounded bg-gray-50 p-2 text-xs whitespace-pre-wrap">{op.trace.response}</pre>
+                        <p className="text-muted">Промпт</p>
+                        <pre className="max-h-64 overflow-auto rounded bg-raised p-2 text-xs whitespace-pre-wrap">{op.trace.prompt}</pre>
+                        <p className="text-muted">Ответ</p>
+                        <pre className="max-h-64 overflow-auto rounded bg-raised p-2 text-xs whitespace-pre-wrap">{op.trace.response}</pre>
                     </div>
                 </details>
             )}
@@ -192,7 +207,7 @@ function DescribeBlock(props: {
     return (
         <div className="space-y-2">
             <textarea
-                className="w-full rounded-md border border-gray-300 p-2 text-sm"
+                className="w-full rounded-md border border-line-strong bg-raised p-2 text-sm"
                 rows={3}
                 placeholder="Опишите своими словами, что это за покупки. Суммы и количество менять нельзя."
                 value={text}
@@ -214,18 +229,18 @@ function DescribeBlock(props: {
 function QuestionBlock({ question, busy, error, onAnswer }: { question: Question; busy: boolean; error?: string; onAnswer: (answer: string) => void }) {
     const [answer, setAnswer] = useState('');
     return (
-        <div className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3">
+        <div className="space-y-2 rounded-md border border-warn-line bg-warn-bg p-3">
             <p className="font-medium">{question.text}</p>
             <div className="flex flex-wrap gap-2">
                 {question.options.map((o) => (
-                    <Button key={o} className={answer === o ? 'ring-2 ring-gray-900' : ''} onClick={() => setAnswer(o)}>
+                    <Button key={o} className={answer === o ? 'ring-2 ring-accent' : ''} onClick={() => setAnswer(o)}>
                         {o}
                     </Button>
                 ))}
             </div>
             <div className="flex flex-wrap gap-2">
                 <input
-                    className="min-w-0 flex-1 rounded-md border border-gray-300 px-2 py-1.5 text-sm"
+                    className="min-w-0 flex-1 rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm"
                     placeholder="Свой ответ"
                     value={answer}
                     onChange={(e) => setAnswer(e.target.value)}
@@ -259,11 +274,11 @@ function ManualForm(props: {
     };
 
     return (
-        <div className="space-y-2 rounded-md border border-gray-200 bg-gray-50 p-3 text-sm">
+        <div className="space-y-2 rounded-md border border-line bg-raised p-3 text-sm">
             <div className="flex flex-wrap gap-4">
                 <label className="flex flex-col gap-1">
                     Клиент
-                    <select className="rounded-md border border-gray-300 bg-white px-2 py-1" value={clientStatus} onChange={(e) => setClientStatus(e.target.value as ClientStatus)}>
+                    <select className="rounded-md border border-line-strong bg-surface px-2 py-1" value={clientStatus} onChange={(e) => setClientStatus(e.target.value as ClientStatus)}>
                         {(Object.keys(labels.clientStatus) as ClientStatus[]).map((k) => (
                             <option key={k} value={k}>
                                 {labels.clientStatus[k]}
@@ -274,7 +289,7 @@ function ManualForm(props: {
                 </label>
                 <label className="flex flex-col gap-1">
                     Покупка
-                    <select className="rounded-md border border-gray-300 bg-white px-2 py-1" value={purchaseKind} onChange={(e) => setPurchaseKind(e.target.value as PurchaseKind)}>
+                    <select className="rounded-md border border-line-strong bg-surface px-2 py-1" value={purchaseKind} onChange={(e) => setPurchaseKind(e.target.value as PurchaseKind)}>
                         {(Object.keys(labels.purchaseKind) as PurchaseKind[]).map((k) => (
                             <option key={k} value={k}>
                                 {labels.purchaseKind[k]}
@@ -286,7 +301,7 @@ function ManualForm(props: {
             </div>
             <label className="flex flex-col gap-1">
                 Комментарий (обязательно): почему выбрано так
-                <textarea className="rounded-md border border-gray-300 bg-white p-2" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
+                <textarea className="rounded-md border border-line-strong bg-surface p-2" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
             </label>
             <FieldError message={touched && commentMissing ? 'Напишите комментарий к ручному выбору' : errors.comment} />
             <Button variant="primary" disabled={props.busy} onClick={submit}>
