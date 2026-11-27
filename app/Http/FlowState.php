@@ -1,0 +1,78 @@
+<?php
+
+namespace App\Http;
+
+use App\Domain\Decomposition\Baseline;
+use App\Domain\Decomposition\Operation;
+use App\Domain\Decomposition\Policy;
+use App\Domain\Decomposition\ScenarioInput;
+use Illuminate\Contracts\Session\Session;
+
+/**
+ * Состояние прототипа в сессии (SPEC §7, без БД): операции с историей и ответами модели,
+ * выбранный вид, вход сценария.
+ */
+final class FlowState
+{
+    private const OPS = 'flow.operations';
+
+    private const VIEW = 'flow.view';
+
+    private const SCENARIO = 'flow.scenario';
+
+    public function __construct(private readonly Session $session, private readonly Baseline $baseline) {}
+
+    /** @return array<string, Operation> по id, в порядке baseline */
+    public function operations(): array
+    {
+        $stored = $this->session->get(self::OPS, []);
+        $ops = [];
+        foreach ($this->baseline->operations as $seed) {
+            $ops[$seed->id] = isset($stored[$seed->id])
+                ? Operation::fromArray($stored[$seed->id])
+                : Operation::fresh($seed);
+        }
+
+        return $ops;
+    }
+
+    public function operation(string $id): ?Operation
+    {
+        return $this->operations()[$id] ?? null;
+    }
+
+    public function save(Operation $op): void
+    {
+        $stored = $this->session->get(self::OPS, []);
+        $stored[$op->seed->id] = $op->toArray();
+        $this->session->put(self::OPS, $stored);
+    }
+
+    public function view(): Policy
+    {
+        return Policy::tryFrom((string) $this->session->get(self::VIEW, config('decomposition.default_view')))
+            ?? Policy::Task;
+    }
+
+    public function setView(Policy $view): void
+    {
+        $this->session->put(self::VIEW, $view->value);
+    }
+
+    public function scenarioInput(): ?ScenarioInput
+    {
+        $a = $this->session->get(self::SCENARIO);
+
+        return is_array($a) ? ScenarioInput::fromArray($a) : null;
+    }
+
+    public function setScenarioInput(?ScenarioInput $in): void
+    {
+        $in === null ? $this->session->forget(self::SCENARIO) : $this->session->put(self::SCENARIO, $in->toArray());
+    }
+
+    public function reset(): void
+    {
+        $this->session->forget([self::OPS, self::VIEW, self::SCENARIO]);
+    }
+}
