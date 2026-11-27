@@ -83,9 +83,9 @@ export function Spinner({ show }: { show: boolean }) {
 
 /** Цвета этапов: одинаковые в баре структуры и в легенде. */
 export const stageColor: Record<string, string> = {
-    acquisition: 'bg-info-bg0',
+    acquisition: 'bg-sky-500',
     retention: 'bg-emerald-500',
     development: 'bg-violet-500',
-    reactivation: 'bg-warn-bg0',
+    reactivation: 'bg-amber-500',
     unclear: 'bg-gray-500',
 };
