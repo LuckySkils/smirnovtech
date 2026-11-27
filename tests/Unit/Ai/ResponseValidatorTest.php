@@ -1,0 +1,86 @@
+<?php
+
+namespace Tests\Unit\Ai;
+
+use App\Ai\ResponseValidator;
+use App\Ai\Rulebook;
+use App\Domain\Decomposition\ScopeViolation;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+class ResponseValidatorTest extends TestCase
+{
+    private function validate(string $raw)
+    {
+        return (new ResponseValidator)->validate($raw, Rulebook::fromFile());
+    }
+
+    public function test_valid_answer(): void
+    {
+        $r = $this->validate(FakeLlmClient::answer(['scope_violation' => 'new_operation', 'consumption_unit' => '  ']));
+
+        $this->assertTrue($r->ok);
+        $this->assertSame(ScopeViolation::NewOperation, $r->scopeViolation);
+        $this->assertNull($r->facts->consumptionUnit);
+    }
+
+    public function test_code_fences_are_tolerated(): void
+    {
+        $this->assertTrue($this->validate("```json\n".FakeLlmClient::answer()."\n```")->ok);
+    }
+
+    public function test_enum_and_schema_errors(): void
+    {
+        $r = $this->validate(FakeLlmClient::answer(['purchase_kind' => 'upsell', 'extra' => 1]));
+
+        $this->assertFalse($r->ok);
+        $this->assertStringContainsString('схема', $r->errorText());
+    }
+
+    public function test_missing_field_is_error(): void
+    {
+        $a = json_decode(FakeLlmClient::answer(), true);
+        unset($a['questions']);
+
+        $this->assertFalse($this->validate(json_encode($a))->ok);
+    }
+
+    public function test_unknown_rule_ids_are_dropped_not_errors(): void
+    {
+        $r = $this->validate(FakeLlmClient::answer(['rule_ids' => ['R4', 'R99']]));
+
+        $this->assertTrue($r->ok);
+        $this->assertSame(['R4'], $r->ruleIds);
+        $this->assertSame(['R99'], $r->droppedRuleIds);
+    }
+
+    #[DataProvider('moneyTexts')]
+    public function test_money_detection(string $text, bool $money): void
+    {
+        $this->assertSame($money, ResponseValidator::containsMoney($text));
+    }
+
+    public static function moneyTexts(): array
+    {
+        return [
+            ['Принесло 2 млн рублей.', true],
+            ['Около 500 тыс.', true],
+            ['Чек 50 000 ₽', true],
+            ['Рост на 33%', true],
+            ['Выручка 2000000', true],
+            ['Сумма 1 000 000', true],
+            ['Продление по правилу R2 раз в 12 месяцев.', false],
+            ['Клиенты докупили оборудование для новых сотрудников.', false],
+            ['Было 20 покупок для второго офиса.', false],
+        ];
+    }
+
+    public function test_rulebook_parses_r1_to_r9(): void
+    {
+        $rb = Rulebook::fromFile();
+
+        $this->assertSame(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9'], $rb->ids());
+        $this->assertStringStartsWith('Первая покупка нового клиента', $rb->text('R1'));
+        $this->assertStringNotContainsString('**', $rb->toPromptList());
+    }
+}
