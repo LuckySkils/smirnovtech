@@ -127,7 +127,10 @@ function toCompute(props: FlowProps): string[] {
 /** SPEC v1.4 «Что сделать дальше»: (а) действия по этапу методологии, (б) 2–3 пункта «что посчитать»; всего не больше 5. */
 export function nextSteps(props: FlowProps): string[] {
     const actions = stageActions(props).slice(0, 3);
-    return [...actions, ...toCompute(props).slice(0, Math.min(3, 5 - actions.length))];
+    // «Заводить такие покупки в воронку развития в CRM» уже сказано в строке (а) про развитие.
+    const devSaid = actions.some((t) => t.endsWith('в CRM как развитие'));
+    const rest = toCompute(props).filter((t) => !(devSaid && /развити/i.test(t) && /CRM/.test(t)));
+    return [...actions, ...rest.slice(0, Math.min(3, 5 - actions.length))];
 }
 
 /** Названия величин сценария внутри фразы. */
