@@ -44,7 +44,7 @@ class ScenarioCalculatorTest extends TestCase
         return [
             'S0' => [4_500_000, null, 100_000, 18_000_000, 12_000_000, 120, 600, 4_000_000, 0, 40],
             'S1' => [6_000_000, null, 100_000, 24_000_000, 16_000_000, 160, 800, 5_333_333, 3333, 54],
-            'S2' => [6_000_000, null, 110_000, 24_000_000, 16_000_000, 146, 728, 5_333_333, 3333, 54],
+            'S2' => [6_000_000, null, 110_000, 24_000_000, 16_000_000, 146, 730, 5_333_333, 3333, 54],
             'S3' => [6_000_000, [6000, 2500, 1500], 100_000, 24_000_000, 14_400_000, 144, 720, 6_000_000, 5000, 72],
         ];
     }
@@ -86,12 +86,12 @@ class ScenarioCalculatorTest extends TestCase
         $this->assertSame(6667, $r->shareBp['acquisition']);
     }
 
-    public function test_s2_leads_from_unrounded_clients(): void
+    public function test_s2_leads_from_whole_clients(): void
     {
         $r = $this->scenario($this->input(avgNew: 110_000));
-        $this->assertSame(728, $this->v($r, 'leads'), '727,3 → 728, а не 146 / 20% = 730');
+        $this->assertSame(730, $this->v($r, 'leads'), 'от целых клиентов: 146 / 20% = 730');
         $this->assertSame(2167, $r->value('clients')->deviationBp);
-        $this->assertSame(2133, $r->value('leads')->deviationBp);
+        $this->assertSame(2167, $r->value('leads')->deviationBp);
         $this->assertSame(1000, $r->value('avg_new')->deviationBp);
     }
 
@@ -223,5 +223,14 @@ class ScenarioCalculatorTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         $this->scenario(new ScenarioInput($profit, $shares, $conv, $avgNew, $avgDev));
+    }
+
+    /** SPEC v1.5 п. 6 (тест задан человеком): доли 68/21/11, конверсия 23%, чек новых 90 000 → 182 клиента, 182 / 23% = 791,3 → 792 лида. */
+    public function test_v15_integer_shares_example(): void
+    {
+        $r = $this->scenario($this->input(6_000_000, [6800, 2100, 1100], 2300, 90_000, 50_000));
+        $this->assertSame(16_320_000, $this->v($r, 'new_revenue'));
+        $this->assertSame(182, $this->v($r, 'clients'));
+        $this->assertSame(792, $this->v($r, 'leads'));
     }
 }

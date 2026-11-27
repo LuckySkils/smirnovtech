@@ -184,7 +184,8 @@ type FlowProps = {
   decomposition: { task: Decomposition; methodology: Decomposition };
   insights: { task: Insights; methodology: Insights };
   policyDiff: PolicyDiff;
-  scenario: { base: 'task' | 'methodology'; input: ScenarioInput; result: ScenarioResult; warnings: Warning[] };
+  scenario: { base: 'task' | 'methodology'; input: ScenarioInput; result: ScenarioResult; warnings: Warning[];
+              w1ThresholdBp: number };  // v1.5: порог W1 из config (thresholds.w1_deviation_bp) — значки ⚠ в простом режиме
   errors?: Record<string, string>;
 };
 ```

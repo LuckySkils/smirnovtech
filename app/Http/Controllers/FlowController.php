@@ -105,6 +105,8 @@ class FlowController extends Controller
                 'input' => $input->toArray(),
                 'result' => $result->toArray(),
                 'warnings' => array_map(fn ($w) => $w->toArray(), $this->warnings->evaluate($base, $result, $thresholds)),
+                // SPEC v1.5: порог W1 — для значков ⚠ в списке «Что нужно для цели» (простой режим).
+                'w1ThresholdBp' => (int) $thresholds['w1_deviation_bp'],
             ],
         ]);
     }
