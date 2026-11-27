@@ -15,7 +15,7 @@ final class FakeLlmClient implements LlmClient
     /** @var array<int, array{messages: array, schema: array}> */
     public array $calls = [];
 
-    /** @param array<int, string|Throwable>|Closure(array): string $responses */
+    /** @param array<int, string|Throwable>|Closure(array, array): string $responses */
     public function __construct(private array|Closure $responses) {}
 
     public function complete(array $messages, array $jsonSchema): string
@@ -23,7 +23,7 @@ final class FakeLlmClient implements LlmClient
         $this->calls[] = ['messages' => $messages, 'schema' => $jsonSchema];
 
         if ($this->responses instanceof Closure) {
-            return ($this->responses)($messages);
+            return ($this->responses)($messages, $jsonSchema);
         }
 
         $next = array_shift($this->responses) ?? throw new \LogicException('FakeLlmClient: no more responses');
@@ -60,8 +60,22 @@ final class FakeLlmClient implements LlmClient
      */
     public static function scripted(): self
     {
-        return new self(function (array $messages): string {
+        return new self(function (array $messages, array $schema = []): string {
             $user = $messages[1]['content'];
+            // Выбор слота (SlotMatcher): по ключевым словам сообщения пользователя.
+            if (isset($schema['properties']['slot'])) {
+                preg_match('~<user_text>\s*(.*?)\s*</user_text>~su', $user, $t);
+                $text = mb_strtolower($t[1] ?? '');
+                $slot = match (true) {
+                    str_contains($text, 'сотрудник') => 'op2',
+                    str_contains($text, 'повторно') || str_contains($text, 'старые') => 'op3',
+                    str_contains($text, 'обслуживан') => 'op1',
+                    default => 'не знаю',
+                };
+
+                return json_encode(['slot' => $slot], JSON_UNESCAPED_UNICODE);
+            }
+
             preg_match_all('~<user_text>\s*(.*?)\s*</user_text>~su', $user, $m);
             // Первый блок — исходный текст (в нём есть суммы), проверяем только уточнения пользователя.
             $latest = count($m[1]) > 1 ? mb_strtolower(end($m[1])) : '';

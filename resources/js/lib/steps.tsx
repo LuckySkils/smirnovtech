@@ -1,5 +1,5 @@
 // SPEC §5.0 (v1.3): простой режим по шагам. Развёрнут только текущий шаг, пройденные сворачиваются в строку.
-// Отметки «пройдено» для шагов 1 и 3 хранятся в localStorage; шаг 2 завершён по props (все операции подтверждены).
+// Отметки «пройдено» для шагов 1 и 3 хранятся в localStorage; шаг 2 завершён по props (все слоты заполнены и подтверждены).
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import type { FlowProps } from '../types';
 
@@ -7,16 +7,19 @@ export type StepId = 1 | 2 | 3 | 4;
 
 export const STEPS_STORAGE_KEY = 'smirnovtech.steps';
 
+const counted = (o: FlowProps['operations'][number]) =>
+    o.userText !== null && (o.status === 'confirmed' || o.status === 'overridden');
+
 /**
- * Шаг 2 завершён, когда все операции подтверждены (confirmed или overridden).
- * Временная версия: при слиянии подключается признак из секции операций (W6).
+ * Шаг 2 завершён (SPEC §5.3a): все три слота заполнены описанием из чата и подтверждены (confirmed или overridden).
  */
 export function operationsDone(props: FlowProps): boolean {
-    return props.operations.length > 0 && props.operations.every((o) => o.status === 'confirmed' || o.status === 'overridden');
+    return props.operations.length > 0 && props.operations.every(counted);
 }
 
+/** Сколько слотов заполнено и подтверждено — для строки свёрнутого шага. */
 export function operationsConfirmedCount(props: FlowProps): number {
-    return props.operations.filter((o) => o.status === 'confirmed' || o.status === 'overridden').length;
+    return props.operations.filter(counted).length;
 }
 
 type Passed = Partial<Record<StepId, boolean>>;

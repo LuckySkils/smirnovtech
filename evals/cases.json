@@ -1,5 +1,5 @@
 {
-  "_doc": "AI-кейсы SPEC §8.2. Запуск: php artisan evals:run --runs=3 [--case=3a]. history: kind = description | answer (about = client_status | purchase_kind). previous — факты прошлого разбора (кейс 5). expect: множества допустимых значений; все проверки обязательны на каждом прогоне. Дополнительно всегда проверяется: статус не error, rationale не пустой и без сумм.",
+  "_doc": "AI-кейсы SPEC §8.2. type = slot (кейс 7): выбор слота чата SlotMatcher'ом — text, free (свободные слоты), expect.slot; остальные кейсы — разбор операции. Запуск: php artisan evals:run --runs=3 [--case=3a]. history: kind = description | answer (about = client_status | purchase_kind). previous — факты прошлого разбора (кейс 5). expect: множества допустимых значений; все проверки обязательны на каждом прогоне. Дополнительно всегда проверяется: статус не error, rationale не пустой и без сумм.",
   "cases": [
     {
       "id": "1",
@@ -168,6 +168,34 @@
         ],
         "scope_violation_null": true,
         "has_questions": false
+      }
+    },
+    {
+      "id": "7",
+      "type": "slot",
+      "title": "чат: выбор слота среди двух операций по 1 млн",
+      "text": "старые клиенты повторно купили на 1 млн",
+      "free": [
+        "op1",
+        "op2",
+        "op3"
+      ],
+      "expect": {
+        "slot": "op3"
+      }
+    },
+    {
+      "id": "7b",
+      "type": "slot",
+      "title": "чат: зеркальный кейс — докупки для новых сотрудников",
+      "text": "докупили оборудование для новых сотрудников на 1 млн",
+      "free": [
+        "op1",
+        "op2",
+        "op3"
+      ],
+      "expect": {
+        "slot": "op2"
       }
     }
   ]

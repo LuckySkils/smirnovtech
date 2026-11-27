@@ -22,6 +22,7 @@ use App\Domain\Decomposition\ScenarioWarnings;
 use App\Domain\Decomposition\Stage;
 use App\Domain\Decomposition\StagePolicy;
 use App\Http\FlowState;
+use App\Http\OperationChat;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -90,6 +91,8 @@ class FlowController extends Controller
                 'operationStatus' => self::labels(OperationStatus::cases()),
             ],
             'operations' => array_map(fn (Operation $o) => $o->toArray(), $ops),
+            'chat' => $this->state->chat(),
+            'slotsFree' => $this->state->slotsFree(),
             'view' => $view->value,
             'decomposition' => ['task' => $task->toArray(), 'methodology' => $methodology->toArray()],
             'insights' => [
@@ -116,6 +119,36 @@ class FlowController extends Controller
             $op = $classifier->withDescription($op, $description);
         }
         $this->state->save($classifier->classify($op, $this->baseline));
+
+        return $this->back();
+    }
+
+    /** SPEC §5.3a: сообщение в чат операций. operation_id — явный выбор слота или ответ на вопрос этой операции. */
+    public function message(Request $request, OperationChat $chat): RedirectResponse
+    {
+        $data = $request->validate([
+            'text' => ['required', 'string', 'max:2000'],
+            'operation_id' => ['nullable', 'string'],
+        ], ['text.required' => 'Напишите сообщение.']);
+
+        $target = isset($data['operation_id']) ? $this->findOrFail($data['operation_id']) : null;
+        $chat->message($data['text'], $target);
+
+        return $this->back();
+    }
+
+    /** SPEC §5.3a: [Вставить пример из задания] — свободные слоты заполняются текстами задания. */
+    public function example(OperationChat $chat): RedirectResponse
+    {
+        $chat->example();
+
+        return $this->back();
+    }
+
+    /** SPEC §5.3a: крестик на плашке — слот снова свободен. */
+    public function clear(string $id, OperationChat $chat): RedirectResponse
+    {
+        $chat->clear($this->findOrFail($id));
 
         return $this->back();
     }

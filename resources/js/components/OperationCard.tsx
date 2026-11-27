@@ -9,7 +9,7 @@ import { Badge, Button, FieldError, Plaque, Spinner } from './ui';
 
 type Labels = FlowProps['labels'];
 
-const statusTone: Record<OperationStatus, 'gray' | 'yellow' | 'blue' | 'green' | 'red'> = {
+export const statusTone: Record<OperationStatus, 'gray' | 'yellow' | 'blue' | 'green' | 'red'> = {
     new: 'gray',
     needs_clarification: 'yellow',
     proposed: 'blue',
@@ -22,9 +22,11 @@ interface Props {
     op: Operation;
     labels: Labels;
     errors: Record<string, string>;
+    /** Внутри развёрнутой плашки (SPEC §5.3a): без своей шапки и рамки. */
+    embedded?: boolean;
 }
 
-export default function OperationCard({ op, labels, errors }: Props) {
+export default function OperationCard({ op, labels, errors, embedded = false }: Props) {
     const { busy, post } = usePost();
     const { isSimple } = useMode();
     const viewLabel = useViewLabel();
@@ -41,7 +43,8 @@ export default function OperationCard({ op, labels, errors }: Props) {
     const ruleIds = !isSimple && c ? c.ruleIds : [];
 
     return (
-        <article className="rounded-lg border border-line p-4">
+        <article className={embedded ? '' : 'rounded-lg border border-line p-4'}>
+            {!embedded && (
             <header className="flex flex-wrap items-baseline justify-between gap-2">
                 <h3 className="font-semibold">
                     {seed.title} · {money(seed.amount)} ·{' '}
@@ -52,8 +55,11 @@ export default function OperationCard({ op, labels, errors }: Props) {
                     <Badge tone={statusTone[status]}>{labels.operationStatus[status]}</Badge>
                 </div>
             </header>
+            )}
 
-            <blockquote className="mt-2 border-l-2 border-line-strong pl-3 text-fg-soft">«{seed.originalText}»</blockquote>
+            {/* Описание из чата заменяет текст задания (SPEC §5.3a). */}
+            <blockquote className="mt-2 border-l-2 border-line-strong pl-3 text-fg-soft">«{op.userText ?? seed.originalText}»</blockquote>
+            {embedded && <Spinner show={busy} />}
 
             {op.history.length > 0 && (
                 <ul className="mt-2 space-y-1 text-sm text-muted">
