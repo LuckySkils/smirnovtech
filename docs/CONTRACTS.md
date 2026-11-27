@@ -86,7 +86,9 @@ DecompositionCalculator::policyDiff(Decomposition $task, Decomposition $methodol
 ScenarioCalculator::defaultInput(Decomposition $base, Baseline $b): ScenarioInput
 ScenarioCalculator::calculate(Decomposition $base, Baseline $b, ScenarioInput $in): ScenarioResult
 ScenarioWarnings::evaluate(Decomposition $base, ScenarioResult $r, array $thresholds): Warning[]
-Insights::build(Decomposition $task, Decomposition $methodology, Policy $view, Operation[] $ops, array $thresholds): Insights
+InsightsBuilder::build(Decomposition $task, Decomposition $methodology, Policy $view, Operation[] $ops, PolicyDiff $diff, array $thresholds): Insights
+// shareBp содержит ещё ключ 'unclear' — доля «Не разнесено».
+// Ручной выбор (override): сессия пересчитывает classification.taskStage/methodologyStage/baselineConflict по ручным фактам.
 
 // app/Ai
 OperationClassifier::classify(Operation $op, Baseline $b): Operation  // возвращает новое состояние
