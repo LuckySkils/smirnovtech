@@ -66,7 +66,7 @@ final class ScenarioCalculator
         }
 
         $clients = IntMath::ceilDiv($new, $in->avgNew);
-        $leads = IntMath::ceilDiv($new * 10000, $in->avgNew * $in->conversionBp); // от неокруглённых клиентов
+        $leads = IntMath::ceilDiv($clients * 10000, $in->conversionBp); // от целых клиентов: 146 / 20% = 730
         $devUnits = IntMath::ceilDiv($dev, $in->avgDev);
 
         $values = [

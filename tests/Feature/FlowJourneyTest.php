@@ -93,6 +93,29 @@ class FlowJourneyTest extends TestCase
         $this->assertSame(['W1', 'W3', 'W4'], array_column($p['scenario']['warnings'], 'code'));
     }
 
+    /** SPEC v1.5 п. 6: доли целыми процентами 68/21/11, конверсия 23%, чек новых 90 000 → 16,32 млн, 182 клиента, 792 лида. */
+    public function test_scenario_v15_integer_shares_example(): void
+    {
+        foreach (['op1', 'op2', 'op3'] as $id) {
+            $this->post("/operations/{$id}/classify");
+        }
+        $this->post('/operations/op3/answer', ['about' => 'purchase_kind', 'answer' => 'старое износилось, взяли столько же нового']);
+        foreach (['op1', 'op2', 'op3'] as $id) {
+            $this->post("/operations/{$id}/confirm")->assertRedirect('/');
+        }
+
+        $this->post('/scenario', ['target_profit' => 6_000_000, 'shares' => [68, 21, 11], 'conversion' => 23,
+            'avg_new' => 90_000, 'avg_dev' => 50_000])->assertRedirect('/')->assertSessionHasNoErrors();
+        $p = $this->props();
+        $this->assertSame('task', $p['scenario']['base']);
+        $this->assertSame([6800, 2100, 1100], $p['scenario']['input']['sharesBp']);
+        $values = collect($p['scenario']['result']['values'])->pluck('value', 'key');
+        $this->assertSame(16_320_000, $values['new_revenue']);
+        $this->assertSame(182, $values['clients']);
+        $this->assertSame(792, $values['leads']);
+        $this->assertSame(config('decomposition.thresholds.w1_deviation_bp'), $p['scenario']['w1ThresholdBp']);
+    }
+
     public function test_switching_view_changes_scenario_base_and_resets_shares(): void
     {
         $this->post('/scenario', ['target_profit' => 6_000_000, 'shares' => [60, 25, 15], 'conversion' => 20,

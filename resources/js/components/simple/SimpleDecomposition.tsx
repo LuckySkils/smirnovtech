@@ -1,13 +1,17 @@
 // SPEC §5.0 v1.4, шаг 3 «Декомпозиция» в простом режиме: только по правилу задания (task), без вкладок вида
 // и фразы о разнице; одна строка на этап, «Что сделать дальше»; полная таблица — под «Подробнее».
 import { count, percent } from '../../lib/format';
-import { nextSteps, plural, short, simpleStageName } from '../../lib/simple';
+import { nextSteps, plural, retentionMetric, short, simpleStageName } from '../../lib/simple';
 import type { FlowProps, StageRow } from '../../types';
 import DecompositionSection from '../DecompositionSection';
 import { stageColor } from '../ui';
 
-/** Главная метрика этапа или null, если она ещё «нужно посчитать». */
-function mainMetric(row: StageRow): string | null {
+/**
+ * Главная метрика этапа или null, если она ещё «нужно посчитать».
+ * SPEC v1.5: у удержания без количества — «2 операции · число продлений нужно посчитать» (opIds — операции из задания).
+ */
+function mainMetric(row: StageRow, opIds: Set<string>): string | null {
+    if (row.stage === 'retention' && (!row.units || !row.avgCheck)) return retentionMetric(row.operationIds.filter((id) => opIds.has(id)).length);
     if (!row.units || !row.avgCheck) return null;
     if (row.stage === 'acquisition') return `${count(row.units)} ${plural(row.units, ['клиент', 'клиента', 'клиентов'])} × ${short(row.avgCheck)}`;
     if (row.stage === 'development') return `${count(row.units)} ${plural(row.units, ['покупка', 'покупки', 'покупок'])} × ${short(row.avgCheck)}`;
@@ -19,12 +23,13 @@ export default function SimpleDecomposition({ props }: { props: FlowProps }) {
     const d = props.decomposition.task;
     const rows = d.rows.filter((r) => r.stage !== 'unclear' && (r.stage !== 'reactivation' || r.revenue > 0));
     const todo = nextSteps(props);
+    const opIds = new Set(props.operations.map((o) => o.seed.id));
 
     return (
         <div>
             <ul className="divide-y divide-line border-y border-line">
                 {rows.map((r) => (
-                    <StageLine key={r.stage} stageClass={stageColor[r.stage]} name={simpleStageName[r.stage]} revenue={r.revenue} shareBp={d.shareBp[r.stage] ?? 0} metric={mainMetric(r)} />
+                    <StageLine key={r.stage} stageClass={stageColor[r.stage]} name={simpleStageName[r.stage]} revenue={r.revenue} shareBp={d.shareBp[r.stage] ?? 0} metric={mainMetric(r, opIds)} />
                 ))}
                 {d.unallocated > 0 && (
                     <StageLine stageClass={stageColor.unclear} name="Не разобрано" revenue={d.unallocated} shareBp={d.shareBp.unclear ?? 0} metric={null} />
