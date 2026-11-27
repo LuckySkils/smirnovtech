@@ -143,6 +143,9 @@ class RunEvals extends Command
         if (! empty($expect['scope_violation_not_null']) && $after->scopeMessage === null) {
             $f[] = 'scope_violation не обнаружен';
         }
+        if (! empty($expect['scope_violation_null']) && $after->scopeMessage !== null) {
+            $f[] = 'scope_violation выставлен, а не должен';
+        }
         if (! empty($expect['facts_unchanged'])) {
             if ($facts != $before->classification?->facts
                 || $c?->methodologyStage !== $before->classification?->methodologyStage
