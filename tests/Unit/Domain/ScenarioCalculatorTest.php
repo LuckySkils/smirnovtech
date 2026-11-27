@@ -143,7 +143,7 @@ class ScenarioCalculatorTest extends TestCase
         $this->assertContains('retention_revenue', $w['W1']);
         $this->assertContains('development_revenue', $w['W1']);
         $this->assertNotContains('clients', $w['W1'], 'клиенты +22% не превышают порог');
-        $this->assertNotContains('leads', $w['W1'], 'лиды +21% не превышают порог');
+        $this->assertNotContains('leads', $w['W1'], 'лиды 730 = +21,7% не превышают порог');
         $this->assertSame(['avg_new'], $w['W2']);
     }
 
