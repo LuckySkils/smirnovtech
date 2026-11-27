@@ -78,6 +78,8 @@ export interface Classification {
     methodologyStage: Stage;
     policyDiff: boolean;
     baselineConflict: string | null;
+    /** SPEC v1.4: механика покупки человеческим языком; null — не прошла проверку, ручной выбор или старая сессия. */
+    summary: string | null;
 }
 
 export interface Operation {

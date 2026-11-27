@@ -59,6 +59,37 @@ class OperationClassifierTest extends TestCase
         $this->assertCount(1, $llm->calls);
     }
 
+    public function test_summary_is_kept_in_classification_and_survives_session_round_trip(): void
+    {
+        $llm = new FakeLlmClient([FakeLlmClient::answer(['summary' => 'докупки для новых сотрудников', 'purchase_kind' => 'extra_core_product'])]);
+
+        $c = $this->classifier($llm)->classify($this->op('op2'), $this->baseline)->classification;
+
+        $this->assertSame('докупки для новых сотрудников', $c->summary);
+        $this->assertSame('докупки для новых сотрудников', $c->toArray()['summary']);
+        $this->assertSame('докупки для новых сотрудников', \App\Domain\Decomposition\Classification::fromArray($c->toArray())->summary);
+    }
+
+    public function test_bad_summary_falls_back_to_null_without_retry(): void
+    {
+        $llm = new FakeLlmClient([FakeLlmClient::answer(['summary' => 'продление на 12 месяцев'])]);
+
+        $result = $this->classifier($llm)->classify($this->op('op1'), $this->baseline);
+
+        $this->assertSame(OperationStatus::Proposed, $result->status);
+        $this->assertNull($result->classification->summary);
+        $this->assertCount(1, $llm->calls);
+    }
+
+    public function test_old_session_classification_without_summary_reads_as_null(): void
+    {
+        $llm = new FakeLlmClient([FakeLlmClient::answer()]);
+        $a = $this->classifier($llm)->classify($this->op('op1'), $this->baseline)->classification->toArray();
+        unset($a['summary']);
+
+        $this->assertNull(\App\Domain\Decomposition\Classification::fromArray($a)->summary);
+    }
+
     public function test_development_for_op2_sets_policy_diff(): void
     {
         $llm = new FakeLlmClient([FakeLlmClient::answer(['purchase_kind' => 'extra_core_product', 'consumption_unit' => 'сотрудник клиента'])]);

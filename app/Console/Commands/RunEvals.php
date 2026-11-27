@@ -156,6 +156,17 @@ class RunEvals extends Command
             $f[] = 'в rationale суммы';
         }
 
+        // SPEC v1.4: где есть факты (не только scope_violation) — summary модели непустая, ≤ 80 символов, без цифр.
+        // Проверяем сырой ответ, до фолбэка на подпись purchase_kind.
+        if ($c !== null && $after->scopeMessage === null && $after->status !== OperationStatus::Error) {
+            $summary = is_array($raw) && is_string($raw['summary'] ?? null) ? trim($raw['summary']) : '';
+            if ($summary === '') {
+                $f[] = 'summary пустая';
+            } elseif (ResponseValidator::cleanSummary($summary) === null) {
+                $f[] = 'summary длиннее '.ResponseValidator::SUMMARY_MAX.' символов или с цифрами: «'.$summary.'»';
+            }
+        }
+
         $in = function (string $key, ?string $actual) use ($expect, &$f) {
             if (isset($expect[$key]) && ! in_array($actual, $expect[$key], true)) {
                 $f[] = "{$key}: ".($actual ?? 'null').' ∉ {'.implode(', ', $expect[$key]).'}';
@@ -223,7 +234,8 @@ class RunEvals extends Command
             "- Прогонов на кейс: {$runs}",
             "- Итог: кейсов пройдено на всех прогонах — **{$green}/".count($rows)."**, успешных прогонов — {$total}/{$all}",
             '',
-            'Проверки — кодом (`app/Console/Commands/RunEvals.php`). `rationale` проверяется только на непустоту и отсутствие сумм, по смыслу его читает человек.',
+            'Проверки — кодом (`app/Console/Commands/RunEvals.php`). `rationale` проверяется только на непустоту и отсутствие сумм, по смыслу его читает человек. '
+                .'`summary` (SPEC v1.4) — в каждом прогоне с фактами (кроме scope_violation и выбора слота): непустая, ≤ 80 символов, без цифр.',
             '',
             '| Кейс | Ожидание | Что получили | Прошло |',
             '|---|---|---|---|',
@@ -286,7 +298,8 @@ class RunEvals extends Command
         }
         if ($c !== null) {
             $parts[] = $c->facts->clientStatus->value.' · '.$c->facts->purchaseKind->value
-                .($c->facts->consumptionUnit ? ' · юнит: '.$this->cell($c->facts->consumptionUnit) : '');
+                .($c->facts->consumptionUnit ? ' · юнит: '.$this->cell($c->facts->consumptionUnit) : '')
+                .($op->scopeMessage === null ? ' · summary: '.($c->summary === null ? 'null' : '«'.$this->cell($c->summary).'»') : '');
             $parts[] = 'task: '.$c->taskStage->value.', methodology: '.$c->methodologyStage->value.($c->policyDiff() ? ' (policy_diff)' : '');
             $parts[] = $c->questions === []
                 ? 'вопросов нет'

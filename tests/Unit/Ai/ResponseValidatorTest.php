@@ -54,6 +54,50 @@ class ResponseValidatorTest extends TestCase
         $this->assertSame(['R99'], $r->droppedRuleIds);
     }
 
+    public function test_summary_is_kept_when_valid(): void
+    {
+        $r = $this->validate(FakeLlmClient::answer(['summary' => '  докупки для новых сотрудников ']));
+
+        $this->assertTrue($r->ok);
+        $this->assertSame('докупки для новых сотрудников', $r->summary);
+    }
+
+    /** SPEC v1.4: неподходящая summary отбрасывается без ошибки — ответ валиден, повтора нет. */
+    #[DataProvider('badSummaries')]
+    public function test_bad_summary_becomes_null_without_error(?string $summary): void
+    {
+        $r = $this->validate(FakeLlmClient::answer(['summary' => $summary]));
+
+        $this->assertTrue($r->ok);
+        $this->assertSame([], $r->errors);
+        $this->assertNull($r->summary);
+    }
+
+    public static function badSummaries(): array
+    {
+        return [
+            'длиннее 80' => [str_repeat('докупка ', 11)],
+            'ровно 81' => [str_repeat('я', 81)],
+            'с цифрами' => ['докупки для 20 новых сотрудников'],
+            'с цифрой не ASCII' => ['докупки для ٣ офисов'],
+            'пустая' => ['   '],
+            'null' => [null],
+        ];
+    }
+
+    public function test_summary_of_exactly_80_chars_is_kept(): void
+    {
+        $this->assertSame(str_repeat('я', 80), $this->validate(FakeLlmClient::answer(['summary' => str_repeat('я', 80)]))->summary);
+    }
+
+    public function test_summary_is_required_in_schema(): void
+    {
+        $a = json_decode(FakeLlmClient::answer(), true);
+        unset($a['summary']);
+
+        $this->assertFalse($this->validate(json_encode($a))->ok);
+    }
+
     #[DataProvider('moneyTexts')]
     public function test_money_detection(string $text, bool $money): void
     {

@@ -51,6 +51,7 @@ final class FakeLlmClient implements LlmClient
             'rule_ids' => ['R2', 'R9'],
             'questions' => [],
             'scope_violation' => null,
+            'summary' => 'продление сервисного обслуживания',
         ], $override), JSON_UNESCAPED_UNICODE);
     }
 
@@ -85,23 +86,23 @@ final class FakeLlmClient implements LlmClient
                 return self::answer(['scope_violation' => 'amount_change']);
             }
             if (str_contains($all, 'износилось')) {
-                return self::answer(['purchase_kind' => 'planned_replacement', 'rule_ids' => ['R2'],
+                return self::answer(['purchase_kind' => 'planned_replacement', 'rule_ids' => ['R2'], 'summary' => 'замена изношенного оборудования',
                     'rationale' => 'Клиенты заменили изношенное оборудование тем же объёмом — это плановая замена.']);
             }
             if (str_contains($all, 'второй офис')) {
-                return self::answer(['purchase_kind' => 'extra_core_product', 'consumption_unit' => 'офис клиента', 'rule_ids' => ['R4'],
+                return self::answer(['purchase_kind' => 'extra_core_product', 'consumption_unit' => 'офис клиента', 'rule_ids' => ['R4'], 'summary' => 'оборудование для нового офиса',
                     'rationale' => 'Клиенты открыли новый офис и докупили оборудование — потребление выросло.']);
             }
             if (str_contains($all, 'ничего не покупали')) {
-                return self::answer(['client_status' => 'existing_lapsed', 'purchase_kind' => 'other', 'rule_ids' => ['R3'],
+                return self::answer(['client_status' => 'existing_lapsed', 'purchase_kind' => 'other', 'rule_ids' => ['R3'], 'summary' => 'возврат клиентов после перерыва',
                     'rationale' => 'Клиенты пропустили период и вернулись — это возврат.']);
             }
             if (str_contains($all, 'новых сотрудников')) {
-                return self::answer(['purchase_kind' => 'extra_core_product', 'consumption_unit' => 'сотрудник клиента',
+                return self::answer(['purchase_kind' => 'extra_core_product', 'consumption_unit' => 'сотрудник клиента', 'summary' => 'докупки для новых сотрудников',
                     'rule_ids' => ['R4', 'R5'], 'rationale' => 'Клиенты наняли людей и докупили оборудование для них — это рост потребления.']);
             }
             if (str_contains($all, 'повторно купили')) {
-                return self::answer(['purchase_kind' => 'unknown', 'confidence' => 'low', 'rule_ids' => ['R6'],
+                return self::answer(['purchase_kind' => 'unknown', 'confidence' => 'low', 'rule_ids' => ['R6'], 'summary' => 'повторная покупка оборудования',
                     'rationale' => 'Из описания не ясно, заменили клиенты оборудование или купили дополнительное.',
                     'questions' => [[
                         'about' => 'purchase_kind',

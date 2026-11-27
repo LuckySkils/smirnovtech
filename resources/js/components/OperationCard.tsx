@@ -123,6 +123,11 @@ export default function OperationCard({ op, labels, errors, embedded = false }: 
                             {labels.clientStatus[facts.clientStatus]} · покупка — {labels.purchaseKind[facts.purchaseKind]}
                             {facts.consumptionUnit && <> · юнит потребления — {facts.consumptionUnit}</>}
                         </p>
+                        {c.summary && (
+                            <p>
+                                <span className="text-muted">Механика:</span> {c.summary}
+                            </p>
+                        )}
                         <p className="flex flex-wrap gap-x-6">
                             <span>
                                 {viewLabel.task}: <b className="uppercase">{labels.stage[c.taskStage]}</b>

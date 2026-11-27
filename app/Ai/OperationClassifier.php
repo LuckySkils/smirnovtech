@@ -99,6 +99,7 @@ final class OperationClassifier
                     $previous->taskStage,
                     $previous->methodologyStage,
                     $previous->baselineConflict,
+                    $previous->summary,
                 ),
                 status: $op->status === OperationStatus::Error
                     ? ($previous === null ? OperationStatus::New : self::statusFor($previous))
@@ -120,6 +121,7 @@ final class OperationClassifier
             taskStage: $this->policy->taskStage($result->facts, $seed),
             methodologyStage: $this->policy->methodologyStage($result->facts, $seed),
             baselineConflict: $this->policy->baselineConflict($result->facts, $seed),
+            summary: $result->summary,
         );
 
         return $op->with(

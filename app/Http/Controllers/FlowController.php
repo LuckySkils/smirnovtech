@@ -206,6 +206,7 @@ class FlowController extends Controller
             taskStage: $this->policy->taskStage($facts, $op->seed),
             methodologyStage: $this->policy->methodologyStage($facts, $op->seed),
             baselineConflict: $this->policy->baselineConflict($facts, $op->seed),
+            summary: null,              // механика модели к ручным фактам не относится (SPEC v1.4)
         );
 
         $this->state->save($op->with(

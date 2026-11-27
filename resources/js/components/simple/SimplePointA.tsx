@@ -13,7 +13,7 @@ export default function SimplePointA({ props }: { props: FlowProps }) {
                 <BigNumber label="Прибыль" value={short(b.profit)} />
                 <BigNumber label="Рентабельность" value={percent(b.marginBp)} />
             </dl>
-            <StructureBar shareBp={props.decomposition[props.view].shareBp} />
+            <StructureBar shareBp={props.decomposition.task.shareBp} />
         </div>
     );
 }
