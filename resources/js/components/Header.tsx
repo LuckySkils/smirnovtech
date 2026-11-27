@@ -1,17 +1,46 @@
 // §5.1 Шапка.
 import { money } from '../lib/format';
 import { modeLabel, useMode, type Mode } from '../lib/mode';
+import { short } from '../lib/simple';
+import { useSteps } from '../lib/steps';
 import { usePost } from '../lib/usePost';
 import type { Baseline } from '../types';
 import { Button, Spinner } from './ui';
 
 export default function Header({ baseline }: { baseline: Baseline }) {
     const { busy, post } = usePost();
+    const { isSimple } = useMode();
+    const steps = useSteps();
     const gap = baseline.targetProfit - baseline.profit;
 
     const reset = () => {
-        if (window.confirm('Сбросить разбор операций и сценарий к исходному состоянию?')) post('/reset');
+        if (!window.confirm('Сбросить разбор операций и сценарий к исходному состоянию?')) return;
+        steps.reset();
+        post('/reset');
     };
+
+    const controls = (
+        <div className="flex flex-wrap items-center gap-3">
+            <Spinner show={busy} />
+            <ModeSwitch />
+            <Button onClick={reset} disabled={busy}>
+                Сбросить
+            </Button>
+        </div>
+    );
+
+    // SPEC §5.0 v1.3: в простом режиме шапка — одна строка.
+    if (isSimple) {
+        const gapText = gap > 0 ? `Не хватает ${short(gap)}` : 'Цель уже достигнута';
+        return (
+            <header className="flex flex-wrap items-center justify-between gap-4">
+                <h1 className="text-xl font-semibold">
+                    Цель — {short(baseline.targetProfit)} прибыли. Сейчас {short(baseline.profit)}. {gapText}
+                </h1>
+                {controls}
+            </header>
+        );
+    }
 
     return (
         <header className="flex flex-wrap items-start justify-between gap-4">
@@ -24,13 +53,7 @@ export default function Header({ baseline }: { baseline: Baseline }) {
                     <b>{money(gap)}</b>
                 </p>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-                <Spinner show={busy} />
-                <ModeSwitch />
-                <Button onClick={reset} disabled={busy}>
-                    Сбросить
-                </Button>
-            </div>
+            {controls}
         </header>
     );
 }
