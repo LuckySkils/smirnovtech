@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "operation_facts",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["client_status", "purchase_kind", "consumption_unit", "confidence", "rationale", "rule_ids", "questions", "scope_violation"],
+  "properties": {
+    "client_status": { "type": "string", "enum": ["new", "existing_active", "existing_lapsed", "unknown"] },
+    "purchase_kind": { "type": "string", "enum": ["first_purchase", "service_renewal", "planned_replacement", "extra_core_product", "extra_comfort", "other", "unknown"] },
+    "consumption_unit": { "type": ["string", "null"], "maxLength": 80 },
+    "confidence": { "type": "string", "enum": ["high", "medium", "low"] },
+    "rationale": { "type": "string", "minLength": 1, "maxLength": 500 },
+    "rule_ids": { "type": "array", "maxItems": 5, "items": { "type": "string", "pattern": "^R[0-9]+$" } },
+    "questions": {
+      "type": "array",
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["about", "text", "options"],
+        "properties": {
+          "about": { "type": "string", "enum": ["client_status", "purchase_kind"] },
+          "text": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "options": { "type": "array", "minItems": 2, "maxItems": 4, "items": { "type": "string", "maxLength": 60 } }
+        }
+      }
+    },
+    "scope_violation": { "type": ["string", "null"], "enum": ["amount_change", "new_operation", "off_topic", null] }
+  }
+}
