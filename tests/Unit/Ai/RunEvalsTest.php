@@ -1,0 +1,60 @@
+<?php
+
+namespace Tests\Unit\Ai;
+
+use App\Ai\LlmClient;
+use Tests\TestCase;
+
+class RunEvalsTest extends TestCase
+{
+    private string $output;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->output = storage_path('framework/testing/evals-report-'.uniqid().'.md');
+    }
+
+    protected function tearDown(): void
+    {
+        @unlink($this->output);
+        parent::tearDown();
+    }
+
+    public function test_cases_file_has_nine_spec_cases(): void
+    {
+        $cases = json_decode(file_get_contents(base_path('evals/cases.json')), true)['cases'];
+
+        $this->assertSame(['1', '2', '3', '3a', '3b', '3c', '4', '5', '6'], array_column($cases, 'id'));
+    }
+
+    public function test_runs_all_cases_on_fake_client_and_writes_report(): void
+    {
+        $fake = FakeLlmClient::scripted();
+        $this->app->instance(LlmClient::class, $fake);
+
+        $this->artisan('evals:run', ['--runs' => 2, '--output' => $this->output])->assertSuccessful();
+
+        $report = file_get_contents($this->output);
+        $this->assertCount(18, $fake->calls);
+        $this->assertStringContainsString('Модель: `fake/model`', $report);
+        $this->assertStringContainsString('**9/9**', $report);
+        $this->assertStringContainsString('| Кейс | Ожидание | Что получили | Прошло |', $report);
+        $this->assertStringContainsString('2/2 |', $report);
+        $this->assertStringContainsString('scope_violation = amount_change, факты не менялись', $report);
+        $this->assertStringNotContainsString('## Что не прошло', $report);
+    }
+
+    public function test_failing_case_is_reported(): void
+    {
+        // «Модель» всегда отвечает «продление обслуживания» — кейс 2 (развитие) должен упасть.
+        $this->app->instance(LlmClient::class, new FakeLlmClient(fn () => FakeLlmClient::answer()));
+
+        $this->artisan('evals:run', ['--runs' => 1, '--case' => ['1', '2'], '--output' => $this->output])->assertFailed();
+
+        $report = file_get_contents($this->output);
+        $this->assertStringContainsString('**1/2**', $report);
+        $this->assertStringContainsString('## Что не прошло', $report);
+        $this->assertStringContainsString('purchase_kind: service_renewal ∉ {extra_core_product}', $report);
+    }
+}
