@@ -224,6 +224,13 @@ export interface FlowProps {
     decomposition: Record<Policy, Decomposition>;
     insights: Record<Policy, Insights>;
     policyDiff: PolicyDiff;
-    scenario: { base: Policy; input: ScenarioInput; result: ScenarioResult; warnings: Warning[] };
+    scenario: {
+        base: Policy;
+        input: ScenarioInput;
+        result: ScenarioResult;
+        warnings: Warning[];
+        /** SPEC v1.5: порог W1 (bp) из config — значки ⚠ в списке «Что нужно для цели». */
+        w1ThresholdBp: number;
+    };
     errors?: Record<string, string>;
 }

@@ -70,6 +70,7 @@ const a: FlowProps = {
     policyDiff: { amount: 0, items: [] },
     scenario: {
         base: 'task',
+        w1ThresholdBp: 2500,
         input: { targetProfit: 6_000_000, sharesBp: null, conversionBp: 2000, avgNew: 100_000, avgDev: 50_000 },
         result: scenarioNothing,
         warnings: warningsNothing,
@@ -170,6 +171,7 @@ const b: FlowProps = {
     // Сценарий S1 (SPEC §8.1).
     scenario: {
         base: 'task',
+        w1ThresholdBp: 2500,
         input: { targetProfit: 6_000_000, sharesBp: null, conversionBp: 2000, avgNew: 100_000, avgDev: 50_000 },
         result: scenarioResult({
             targetProfit: 6_000_000,
@@ -260,6 +262,7 @@ const c: FlowProps = {
     // База — вид methodology: веса 12:3:3, развитие 60 покупок по 50 тыс.
     scenario: {
         base: 'methodology',
+        w1ThresholdBp: 2500,
         input: { targetProfit: 6_000_000, sharesBp: null, conversionBp: 2000, avgNew: 100_000, avgDev: 50_000 },
         result: scenarioResult({
             targetProfit: 6_000_000,
