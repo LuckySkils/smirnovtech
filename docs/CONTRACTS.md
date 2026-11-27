@@ -76,9 +76,10 @@ Classification {
 ## 4. Сигнатуры (чистый PHP, без сети)
 
 ```php
-StagePolicy::methodologyStage(Facts $f): Stage                       // §3.3, по порядку веток
+// StagePolicy — экземпляр (new StagePolicy), реализован сессией в T2
+StagePolicy::methodologyStage(Facts $f, OperationSeed $op): Stage    // §3.3 v1.1; конфликт с baseline → Unclear
 StagePolicy::taskStage(Facts $f, OperationSeed $op): Stage
-StagePolicy::baselineConflict(Facts $f, OperationSeed $op, Baseline $b): ?string
+StagePolicy::baselineConflict(Facts $f, OperationSeed $op): ?string
 
 DecompositionCalculator::calculate(Baseline $b, Operation[] $ops, Policy $view): Decomposition
 DecompositionCalculator::policyDiff(Decomposition $task, Decomposition $methodology, Operation[] $ops): PolicyDiff
