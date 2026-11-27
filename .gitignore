@@ -10,3 +10,7 @@
 .idea/
 .vscode/
 *.log
+
+# Материалы задания SmirnovTech — внутренние документы, в публичный репозиторий не кладём
+/docs/task.md
+/docs/blueprint.md
