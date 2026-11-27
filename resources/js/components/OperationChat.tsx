@@ -57,7 +57,7 @@ export default function OperationChat({ props }: { props: FlowProps }) {
                 {chat.map((m) => (
                     <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                         <div className={`max-w-[85%] space-y-2 rounded-lg border px-3 py-2 text-sm whitespace-pre-wrap ${bubble[m.kind]}`}>
-                            <p>{show(m.text)}</p>
+                            <p>{show(isSimple && m.simpleText ? m.simpleText : m.text)}</p>
                             {m.kind === 'analysis' && m.operationId && m.id === lastOf('analysis', m.operationId) && (
                                 <ConfirmAction op={byId.get(m.operationId)} busy={busy} onConfirm={(id) => post(`/operations/${id}/confirm`)} />
                             )}

@@ -145,6 +145,8 @@ export const op1Classification: Classification = {
     policyDiff: false,
     baselineConflict: null,
     summary: 'продление сервисного обслуживания',
+    taskReason: null,
+    methodologyReason: null,
 };
 
 export const op2Classification: Classification = {
@@ -160,6 +162,8 @@ export const op2Classification: Classification = {
     policyDiff: true,
     baselineConflict: null,
     summary: 'докупки для новых сотрудников',
+    taskReason: null,
+    methodologyReason: null,
 };
 
 // ---------- Декомпозиция ----------

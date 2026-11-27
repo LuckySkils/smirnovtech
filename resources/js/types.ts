@@ -78,8 +78,12 @@ export interface Classification {
     methodologyStage: Stage;
     policyDiff: boolean;
     baselineConflict: string | null;
-    /** SPEC v1.4: механика покупки человеческим языком; null — не прошла проверку, ручной выбор или старая сессия. */
+    /** SPEC v1.4: что купили, человеческим языком; null — не прошла проверку, ручной выбор или старая сессия. */
     summary: string | null;
+    /** SPEC v1.6: фраза про этап по правилу задания — собирает код по stage-reasons.json; null — сессия до v1.6. */
+    taskReason: string | null;
+    /** SPEC v1.6: то же по методологии. */
+    methodologyReason: string | null;
 }
 
 export interface Operation {
@@ -114,6 +118,8 @@ export interface ChatMessage {
     text: string;
     operationId: string | null;
     question: ChatQuestion | null;
+    /** SPEC v1.6: текст разбора для простого режима (фраза кода про этап + summary, без «Почему»); null — как text. */
+    simpleText?: string | null;
     at: string;
 }
 
