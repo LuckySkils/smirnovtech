@@ -9,7 +9,7 @@ export default function PointA({ baseline: b, operationsCount }: { baseline: Bas
 
     return (
         <Section title="1. Точка А — факт за 12 месяцев">
-            <dl className="space-y-2 text-gray-800">
+            <dl className="space-y-2 text-fg-soft">
                 <div>
                     Выручка <b>{mln(b.revenue)}</b> · Прибыль <b>{mln(b.profit)}</b> · Рентабельность <b>{percent(b.marginBp)}</b>
                     <Tip text={`Рентабельность = прибыль / выручка = ${mln(b.profit)} / ${mln(b.revenue)}`} />
@@ -26,7 +26,7 @@ export default function PointA({ baseline: b, operationsCount }: { baseline: Bas
                 </div>
                 <div>
                     Не разнесено: <b>{mln(b.unallocatedRevenue)}</b>{' '}
-                    <span className="text-gray-500">({operationsCount} операции ниже)</span>
+                    <span className="text-muted">({operationsCount} операции ниже)</span>
                 </div>
             </dl>
         </Section>
