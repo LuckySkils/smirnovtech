@@ -9,6 +9,7 @@ return [
     'rulebook_path' => resource_path('methodology/rulebook.md'),
     'schema_path' => resource_path('methodology/response.schema.json'),
     'prompt_path' => resource_path('methodology/prompt.md'),
+    'stage_reasons_path' => resource_path('methodology/stage-reasons.json'),
 
     // Вид по умолчанию: task | methodology
     'default_view' => env('DECOMPOSITION_DEFAULT_VIEW', 'task'),

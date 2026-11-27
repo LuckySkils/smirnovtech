@@ -122,7 +122,23 @@ final class ResponseValidator
             $scope,
             $dropped,
             $summary,
+            self::stageNames($rationale),
         );
+    }
+
+    /** SPEC v1.6 п. 3: rationale описывает только покупку; этап объясняет код. Текст для повторного запроса. */
+    public const STAGE_NAMES_ERROR = 'rationale: не называй этапы (привлечение, удержание, развитие, возврат, воронка) — этап определяет код; опиши только саму покупку: кто купил, что и зачем';
+
+    /**
+     * Названия этапов в тексте — по основам слов, без учёта регистра: «удержание», «в развитие», «Возврат»…
+     *
+     * @return string[] найденные основы
+     */
+    public static function stageNames(string $text): array
+    {
+        preg_match_all('/привлечени|удержани|развити|возврат|воронк/iu', $text, $m);
+
+        return array_values(array_unique(array_map(mb_strtolower(...), $m[0])));
     }
 
     public const SUMMARY_MAX = 80;

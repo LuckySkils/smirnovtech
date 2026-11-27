@@ -11,7 +11,7 @@ enum QuestionAbout: string
     {
         return match ($this) {
             self::ClientStatus => 'кто клиент',
-            self::PurchaseKind => 'механика покупки',
+            self::PurchaseKind => 'что купили',
         };
     }
 }
