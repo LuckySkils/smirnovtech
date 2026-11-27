@@ -72,6 +72,8 @@ Classification {
   ?ScopeViolation $scopeViolation;
   Stage $taskStage; Stage $methodologyStage;
   bool $policyDiff; ?string $baselineConflict;   // текст объяснения или null
+  ?string $summary;                   // v1.4: механика человеческим языком из ответа модели; null — не прошла
+                                      // проверку, ручной выбор или старая сессия. UI: summary ?? подпись purchase_kind
 }
 ```
 
@@ -140,7 +142,7 @@ PolicyDiff { int $amount; array $items; }  // items: [{operationId, amount, task
 ```json
 {
   "type": "object", "additionalProperties": false,
-  "required": ["client_status","purchase_kind","consumption_unit","confidence","rationale","rule_ids","questions","scope_violation"],
+  "required": ["client_status","purchase_kind","consumption_unit","confidence","rationale","rule_ids","questions","scope_violation","summary"],
   "properties": {
     "client_status":   {"enum": ["new","existing_active","existing_lapsed","unknown"]},
     "purchase_kind":   {"enum": ["first_purchase","service_renewal","planned_replacement","extra_core_product","extra_comfort","other","unknown"]},
@@ -157,12 +159,17 @@ PolicyDiff { int $amount; array $items; }  // items: [{operationId, amount, task
           "options": {"type": "array", "items": {"type": "string", "maxLength": 60}, "minItems": 2, "maxItems": 4}
         }}
     },
-    "scope_violation": {"enum": ["amount_change","new_operation","off_topic", null]}
+    "scope_violation": {"anyOf": [{"type": "string", "enum": ["amount_change","new_operation","off_topic"]}, {"type": "null"}]},
+    "summary":         {"type": ["string","null"]}
   }
 }
 ```
 Дополнительные проверки в коде, а не в схеме: в `rationale` нет сумм (регулярка на цифры с
 «млн/тыс/руб/₽»), иначе ответ уходит на повтор; лишние `rule_ids` выкидываются и пишутся в лог.
+*(v1.4)* `summary` — без ограничений в схеме, проверка в коде (`ResponseValidator::cleanSummary`): после trim
+непустая, `mb_strlen` ≤ 80, нет ни одной цифры (`\p{Nd}`). Не прошла — `summary = null` без ошибки и без повтора
+(warning `llm.summary_dropped` в llm.log). Только для показа, в расчёт не идёт. Ручной выбор (override) — `null`.
+Evals: в каждом прогоне с фактами (кроме scope_violation и выбора слота) сырая `summary` модели проходит эту проверку.
 
 ## 6. Props страницы `Flow` (Inertia) и ответы POST
 

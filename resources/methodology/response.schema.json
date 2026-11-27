@@ -3,7 +3,7 @@
   "title": "operation_facts",
   "type": "object",
   "additionalProperties": false,
-  "required": ["client_status", "purchase_kind", "consumption_unit", "confidence", "rationale", "rule_ids", "questions", "scope_violation"],
+  "required": ["client_status", "purchase_kind", "consumption_unit", "confidence", "rationale", "rule_ids", "questions", "scope_violation", "summary"],
   "properties": {
     "client_status": { "type": "string", "enum": ["new", "existing_active", "existing_lapsed", "unknown"] },
     "purchase_kind": { "type": "string", "enum": ["first_purchase", "service_renewal", "planned_replacement", "extra_core_product", "extra_comfort", "other", "unknown"] },
@@ -25,6 +25,7 @@
         }
       }
     },
-    "scope_violation": { "anyOf": [{ "type": "string", "enum": ["amount_change", "new_operation", "off_topic"] }, { "type": "null" }] }
+    "scope_violation": { "anyOf": [{ "type": "string", "enum": ["amount_change", "new_operation", "off_topic"] }, { "type": "null" }] },
+    "summary": { "type": ["string", "null"] }
   }
 }

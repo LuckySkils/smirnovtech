@@ -106,6 +106,13 @@ final class ResponseValidator
 
         $unit = is_string($a['consumption_unit']) ? trim($a['consumption_unit']) : null;
 
+        // SPEC v1.4: summary — только текст для показа. Не прошла проверку — отбрасываем без повтора запроса.
+        $rawSummary = $a['summary'] ?? null;
+        $summary = self::cleanSummary(is_string($rawSummary) ? $rawSummary : null);
+        if ($summary === null && $rawSummary !== null) {
+            LlmLog::channel()->warning('llm.summary_dropped', ['summary' => $rawSummary]);
+        }
+
         return ValidationResult::valid(
             new Facts($client, $kind, $unit === '' ? null : $unit),
             $confidence,
@@ -114,7 +121,21 @@ final class ResponseValidator
             $questions,
             $scope,
             $dropped,
+            $summary,
         );
+    }
+
+    public const SUMMARY_MAX = 80;
+
+    /** Механика человеческим языком (SPEC v1.4): непустая, ≤ 80 символов, без цифр; иначе null. */
+    public static function cleanSummary(?string $summary): ?string
+    {
+        $summary = $summary === null ? '' : trim($summary);
+        if ($summary === '' || mb_strlen($summary) > self::SUMMARY_MAX || preg_match('/\p{Nd}/u', $summary)) {
+            return null;
+        }
+
+        return $summary;
     }
 
     /**

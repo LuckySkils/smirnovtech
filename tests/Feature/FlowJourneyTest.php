@@ -118,6 +118,28 @@ class FlowJourneyTest extends TestCase
         $this->assertSame('new', $op['overrideFacts']['clientStatus']);
     }
 
+    public function test_summary_reaches_props_and_override_clears_it(): void
+    {
+        $this->post('/operations/op2/classify')->assertRedirect('/');
+        $this->assertSame('докупки для новых сотрудников', $this->op($this->props(), 'op2')['classification']['summary']);
+
+        $this->post('/operations/op2/override', ['client_status' => 'existing_active', 'purchase_kind' => 'extra_core_product', 'comment' => 'вручную']);
+
+        $this->assertNull($this->op($this->props(), 'op2')['classification']['summary']);
+    }
+
+    /** SPEC v1.4: вид task в простом режиме переключает UI (POST /view); бэкенд отдаёт выбранный вид как есть. */
+    public function test_methodology_view_props_are_returned_as_is(): void
+    {
+        $this->post('/view', ['view' => 'methodology'])->assertRedirect('/');
+
+        $p = $this->props();
+        $this->assertSame('methodology', $p['view']);
+        $this->assertSame('methodology', $p['scenario']['base']);
+        $this->assertArrayHasKey('task', $p['decomposition']);
+        $this->assertArrayHasKey('methodology', $p['decomposition']);
+    }
+
     public function test_override_requires_comment(): void
     {
         $this->post('/operations/op1/override', ['client_status' => 'existing_active', 'purchase_kind' => 'service_renewal'])

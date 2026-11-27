@@ -26,6 +26,7 @@ final readonly class ValidationResult
         public ?ScopeViolation $scopeViolation = null,
         public array $droppedRuleIds = [],
         public array $errors = [],
+        public ?string $summary = null,
     ) {}
 
     /**
@@ -41,8 +42,9 @@ final readonly class ValidationResult
         array $questions,
         ?ScopeViolation $scopeViolation,
         array $droppedRuleIds = [],
+        ?string $summary = null,
     ): self {
-        return new self(true, $facts, $confidence, $rationale, $ruleIds, $questions, $scopeViolation, $droppedRuleIds);
+        return new self(true, $facts, $confidence, $rationale, $ruleIds, $questions, $scopeViolation, $droppedRuleIds, summary: $summary);
     }
 
     /** @param string[] $errors */

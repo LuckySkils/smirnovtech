@@ -8,7 +8,6 @@ use App\Domain\Decomposition\AmountParser;
 use App\Domain\Decomposition\Baseline;
 use App\Domain\Decomposition\Operation;
 use App\Domain\Decomposition\OperationStatus;
-use App\Domain\Decomposition\Policy;
 
 /**
  * Ввод операций через чат (SPEC §5.3a). Сумму берёт код (AmountParser), слот — по сумме,
@@ -198,10 +197,10 @@ final class OperationChat
             return;
         }
 
-        // Этап — по текущему виду (в простом режиме всегда task); второй вид показывает плашка в режиме разработчика.
-        $stage = $this->state->view() === Policy::Task ? $c->taskStage : $c->methodologyStage;
-        $text = "Операция {$this->number($op)} · ".self::money($op->seed->amount).': '.$stage->label()
-            .' · '.$c->facts->purchaseKind->label().'. Почему: '.$c->rationale;
+        // SPEC v1.4: этап — по правилу задания (task), механика — summary модели или подпись purchase_kind.
+        // Второй вид показывает плашка в режиме разработчика.
+        $text = "Операция {$this->number($op)} · ".self::money($op->seed->amount).': '.$c->taskStage->label()
+            .' · '.($c->summary ?? $c->facts->purchaseKind->label()).'. Почему: '.$c->rationale;
         $this->say('analysis', $text, $id);
 
         if ($op->status === OperationStatus::NeedsClarification) {

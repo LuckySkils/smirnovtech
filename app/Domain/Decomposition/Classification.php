@@ -22,6 +22,7 @@ final readonly class Classification
         public Stage $taskStage,
         public Stage $methodologyStage,
         public ?string $baselineConflict,
+        public ?string $summary = null,     // SPEC v1.4: механика человеческим языком, только для показа
     ) {}
 
     public function policyDiff(): bool
@@ -41,6 +42,7 @@ final readonly class Classification
             Stage::from($a['taskStage']),
             Stage::from($a['methodologyStage']),
             $a['baselineConflict'] ?? null,
+            $a['summary'] ?? null,          // сессии до v1.4 поля не знают
         );
     }
 
@@ -57,6 +59,7 @@ final readonly class Classification
             'methodologyStage' => $this->methodologyStage->value,
             'policyDiff' => $this->policyDiff(),
             'baselineConflict' => $this->baselineConflict,
+            'summary' => $this->summary,
         ];
     }
 }
