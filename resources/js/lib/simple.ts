@@ -101,64 +101,31 @@ export function largestRemainderPercents(weights: number[]): number[] {
     return floors;
 }
 
-/** SPEC v1.5: строка удержания — «2 операции · число продлений нужно посчитать»; 0 операций → null. */
-export function retentionMetric(count: number): string | null {
-    if (count <= 0) return null;
-    return `${count} ${plural(count, ['операция', 'операции', 'операций'])} · число продлений нужно посчитать`;
-}
-
-/** Метрика «нужно посчитать» внутри фразы «посчитать …». */
-const metricToCompute: Record<string, string> = {
-    sql_conversion: 'сколько лидов доходят до реальной сделки',
-    clients_start: 'базу клиентов на начало года',
-    churn: 'отток',
-    retention_conversion: 'долю продлений',
-    avg_check: 'средний чек',
-    units: 'число покупок',
-};
-
-const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
-
-/** Блок «Что сделать дальше», часть (б): пункты «что посчитать» из метрик «нужно посчитать» и действий, без кодов. */
-function toCompute(props: FlowProps): string[] {
-    const view = 'task';
-    const d = props.decomposition[view];
+/**
+ * SPEC v1.7 «Что посчитать дальше»: 2–3 пункта человеческим языком, по правилу задания (task).
+ * Строки по операциям — в «Что сделать дальше» (stageActions). Пусто — блок не показывается.
+ */
+export function toComputeNext(props: FlowProps): string[] {
+    const d = props.decomposition.task;
+    const row = (s: Stage) => d.rows.find((r) => r.stage === s);
+    const toCompute = (s: Stage, key: string) => row(s)?.metrics.some((m) => m.key === key && m.status === 'to_compute') ?? false;
     const items: string[] = [];
 
-    for (const row of d.rows) {
-        if (row.revenue <= 0) continue;
-        const missing = row.metrics.filter((m) => m.status === 'to_compute').map((m) => metricToCompute[m.key] ?? lowerFirst(m.label));
-        if (missing.length === 0) continue;
-        items.push(`${simpleStageName[row.stage]}: посчитать ${[...new Set(missing)].join(', ')}`);
+    if (d.unallocated > 0 || (row('unclear')?.revenue ?? 0) > 0) {
+        items.push('Разобрать оставшиеся операции — пока они не попали ни в один этап');
+    }
+    const ret = row('retention');
+    if (ret && ret.revenue > 0 && ret.metrics.some((m) => m.status === 'to_compute')) {
+        items.push('Удержание: посчитать число продлений, сколько клиентов было на начало года и сколько ушло');
+    }
+    if ((row('development')?.revenue ?? 0) > 0) {
+        items.push('Развитие: узнать, сколько сотрудников у клиентов и у скольких уже есть оборудование — столько ещё можно продать');
+    }
+    if (toCompute('acquisition', 'sql_conversion')) {
+        items.push('Новые: посчитать, сколько лидов доходят до реальной сделки');
     }
 
-    const hasRetention = items.some((t) => t.startsWith('Удержание'));
-    let unclearAdded = false;
-    for (const raw of props.insights[view].actions) {
-        let t = raw;
-        // «Посчитать число продлений…» уже покрыто пунктом об удержании.
-        if (hasRetention && /^Посчитать число продлений/.test(t)) continue;
-        // «Уточнить механику операции op3» → один общий пункт.
-        if (/^Уточнить механику/.test(t)) {
-            if (unclearAdded) continue;
-            unclearAdded = true;
-            t = 'Разобрать оставшиеся операции — пока они не попали ни в один этап';
-        }
-        // Хвост со списком операций («…в CRM: op2») не нужен.
-        t = t.replace(/:\s*(op\d+(,\s*)?)+$/, '').replace(/\bop\d+\b/g, '').replace(/\s{2,}/g, ' ').trim();
-        items.push(t);
-    }
-
-    return [...new Set(items)];
-}
-
-/** SPEC v1.4 «Что сделать дальше»: (а) действия по этапу методологии, (б) 2–3 пункта «что посчитать»; всего не больше 5. */
-export function nextSteps(props: FlowProps): string[] {
-    const actions = stageActions(props).slice(0, 3);
-    // «Заводить такие покупки в воронку развития в CRM» уже сказано в строке (а) про развитие.
-    const devSaid = actions.some((t) => t.endsWith('в CRM как развитие'));
-    const rest = toCompute(props).filter((t) => !(devSaid && /развити/i.test(t) && /CRM/.test(t)));
-    return [...actions, ...rest.slice(0, Math.min(3, 5 - actions.length))];
+    return items.slice(0, 3);
 }
 
 /** Названия величин сценария внутри фразы. */
@@ -229,10 +196,10 @@ export interface NeedLine {
 
 /**
  * SPEC v1.5 п. 4: список «Что нужно для цели» — лиды, рост удержания, покупки развития.
- * У каждой строки прирост к факту; ⚠, если |прирост| выше порога W1. Нет факта покупок развития — прирост по выручке развития.
+ * У каждой строки прирост к факту; ⚠, если прирост выше порога W1 (v1.6: только рост). Нет факта покупок развития — прирост по выручке развития.
  */
 export function goalNeeds(values: Map<ScenarioValueKey, ScenarioValue>, w1ThresholdBp: number): NeedLine[] {
-    const warn = (d: number | null) => d !== null && Math.abs(d) > w1ThresholdBp;
+    const warn = (d: number | null) => growthWarn(d, w1ThresholdBp);
     const lines: NeedLine[] = [];
 
     const leads = values.get('leads');
@@ -275,6 +242,17 @@ export function goalNeeds(values: Map<ScenarioValueKey, ScenarioValue>, w1Thresh
     }
 
     return lines;
+}
+
+/** SPEC v1.6 п. 1: ⚠ только на рост выше порога W1; снижение — пессимистичное допущение, не подсвечиваем. */
+export function growthWarn(deviationBp: number | null, w1ThresholdBp: number): boolean {
+    return deviationBp !== null && deviationBp > w1ThresholdBp;
+}
+
+/** Прирост введённого значения к факту, bp (как ScenarioCalculator::deviationBp): 38 при факте 20 → 9000. Факта нет — null. */
+export function deviationOf(value: number, fact: number | null): number | null {
+    if (fact === null || fact === 0 || !Number.isFinite(value)) return null;
+    return Math.round(((value - fact) * 10000) / fact);
 }
 
 /** Прирост к факту для строки списка: «+31%»; факта нет — «—». */

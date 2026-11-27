@@ -95,7 +95,7 @@ final class FakeLlmClient implements LlmClient
             }
             if (str_contains($all, 'ничего не покупали')) {
                 return self::answer(['client_status' => 'existing_lapsed', 'purchase_kind' => 'other', 'rule_ids' => ['R3'], 'summary' => 'возврат клиентов после перерыва',
-                    'rationale' => 'Клиенты пропустили период и вернулись — это возврат.']);
+                    'rationale' => 'Клиенты пропустили период и снова купили.']);
             }
             if (str_contains($all, 'новых сотрудников')) {
                 return self::answer(['purchase_kind' => 'extra_core_product', 'consumption_unit' => 'сотрудник клиента', 'summary' => 'докупки для новых сотрудников',

@@ -247,4 +247,60 @@ class ChatJourneyTest extends TestCase
     {
         $this->post('/operations/message', ['text' => ''])->assertSessionHasErrors('text');
     }
+    // --- SPEC v1.6 ---
+
+    public function test_v16_canonical_question_then_other_asks_own_words_without_model(): void
+    {
+        $this->say('старые клиенты повторно купили на 1 млн');
+        $q = $this->last($this->props());
+        $this->assertSame('Это замена старого оборудования, докупка в дополнение к имеющемуся или клиенты долго у вас не покупали?', $q['text']);
+        $this->assertContains('Другое', $q['question']['options']);
+        $calls = count($this->fake->calls);
+
+        // Кнопка «Другое» — явный ответ этой операции
+        $this->say('Другое', 'op3');
+
+        $p = $this->props();
+        $this->assertCount($calls, $this->fake->calls, 'модель не вызывается');
+        $this->assertSame('Опишите, пожалуйста, своими словами, что это были за покупки.', $this->last($p)['text']);
+        $op3 = $this->op($p, 'op3');
+        $this->assertSame('needs_clarification', $op3['status']);
+        $this->assertSame([], $op3['history']);
+        $this->assertSame(4_000_000, $this->split($p['decomposition']['task'])['unallocated'], 'операция не разнесена');
+
+        // Набранное «другое» тоже не уходит в модель
+        $this->say('  другое ');
+        $this->assertCount($calls, $this->fake->calls);
+
+        // Следующее сообщение — ответ своими словами — уходит в модель
+        $this->say('старое износилось, взяли столько же нового');
+        $p = $this->props();
+        $this->assertCount($calls + 1, $this->fake->calls);
+        $this->assertSame('planned_replacement', $this->op($p, 'op3')['classification']['facts']['purchaseKind']);
+    }
+
+    public function test_v16_other_via_answer_endpoint(): void
+    {
+        $this->say('старые клиенты повторно купили на 1 млн');
+        $calls = count($this->fake->calls);
+
+        $this->post('/operations/op3/answer', ['about' => 'purchase_kind', 'answer' => 'Другое'])->assertRedirect('/');
+
+        $p = $this->props();
+        $this->assertCount($calls, $this->fake->calls);
+        $this->assertSame('needs_clarification', $this->op($p, 'op3')['status']);
+        $this->assertSame('Опишите, пожалуйста, своими словами, что это были за покупки.', $this->last($p)['text']);
+    }
+
+    public function test_v16_analysis_has_simple_text_with_code_reason(): void
+    {
+        $this->say('докупили оборудование для новых сотрудников на 1 млн');
+
+        $p = $this->props();
+        $m = collect($p['chat'])->firstWhere('kind', 'analysis');
+        $this->assertSame('Операция 2 · 1 млн: Удержание: повторная покупка действующих клиентов, в CRM не отмечена как развитие · докупки для новых сотрудников.', $m['simpleText']);
+        $this->assertStringContainsString('Почему:', $m['text']);
+        $c = $this->op($p, 'op2')['classification'];
+        $this->assertSame('Развитие: рост потребления действующего клиента — докупка в дополнение к имеющемуся', $c['methodologyReason']);
+    }
 }

@@ -128,6 +128,17 @@ export default function OperationCard({ op, labels, errors, embedded = false }: 
                                 <span className="text-muted">Механика:</span> {c.summary}
                             </p>
                         )}
+                        {/* SPEC v1.6 п. 3: фразы про этап собирает код (stage-reasons.json), не модель. */}
+                        {c.taskReason && (
+                            <p>
+                                <span className="text-muted">Этап (task, код):</span> {c.taskReason}
+                            </p>
+                        )}
+                        {c.methodologyReason && (
+                            <p>
+                                <span className="text-muted">Этап (methodology, код):</span> {c.methodologyReason}
+                            </p>
+                        )}
                         <p className="flex flex-wrap gap-x-6">
                             <span>
                                 {viewLabel.task}: <b className="uppercase">{labels.stage[c.taskStage]}</b>

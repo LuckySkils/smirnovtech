@@ -94,10 +94,12 @@ export default function OperationPlaque({ op, props }: { op: Operation; props: F
     );
 }
 
-/** Простой режим: текст описания, одна фраза «почему» и [Подтвердить]. */
-function SimpleDetails({ op, busy, post }: { op: Operation; labels: Labels; busy: boolean; post: (url: string) => void }) {
+/** Простой режим: текст описания, фраза кода про этап + что купили (SPEC v1.6 п. 3) и [Подтвердить]. Пояснение модели — только в dev. */
+function SimpleDetails({ op, labels, busy, post }: { op: Operation; labels: Labels; busy: boolean; post: (url: string) => void }) {
     const c = op.classification;
-    const why = c?.rationale ? (c.rationale.match(/^.+?[.!?](\s|$)/)?.[0] ?? c.rationale).trim() : null;
+    const what = mechanic(op, labels);
+    const reason = c ? (c.taskReason ?? simpleStageName[c.taskStage]) : null;
+    const why = reason ? `${reason}${what ? ` · ${what}` : ''}` : null;
     const base = `/operations/${op.seed.id}`;
 
     return (

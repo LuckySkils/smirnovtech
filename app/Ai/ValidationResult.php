@@ -27,6 +27,7 @@ final readonly class ValidationResult
         public array $droppedRuleIds = [],
         public array $errors = [],
         public ?string $summary = null,
+        public array $stageNames = [],      // SPEC v1.6: названия этапов в rationale — повод для одного повтора
     ) {}
 
     /**
@@ -43,8 +44,9 @@ final readonly class ValidationResult
         ?ScopeViolation $scopeViolation,
         array $droppedRuleIds = [],
         ?string $summary = null,
+        array $stageNames = [],
     ): self {
-        return new self(true, $facts, $confidence, $rationale, $ruleIds, $questions, $scopeViolation, $droppedRuleIds, summary: $summary);
+        return new self(true, $facts, $confidence, $rationale, $ruleIds, $questions, $scopeViolation, $droppedRuleIds, summary: $summary, stageNames: $stageNames);
     }
 
     /** @param string[] $errors */

@@ -12,6 +12,7 @@ use App\Domain\Decomposition\OperationStatus;
 use App\Domain\Decomposition\PurchaseKind;
 use App\Domain\Decomposition\QuestionAbout;
 use App\Domain\Decomposition\StagePolicy;
+use App\Domain\Decomposition\StageReasons;
 
 /**
  * Разбор операции (SPEC §4.2): промпт → LLM → валидация → (один повтор) → факты → этапы по StagePolicy.
@@ -19,11 +20,18 @@ use App\Domain\Decomposition\StagePolicy;
  */
 final class OperationClassifier
 {
-    public const SCOPE_MESSAGE = 'Суммы за период зафиксированы, уточняем только механику операции';
+    public const SCOPE_MESSAGE = 'Суммы за период зафиксированы, уточняем только, что это были за покупки';
 
     public const MAX_ATTEMPTS = 2;
 
+    /** SPEC v1.6: и во втором ответе в rationale названия этапов — факты принимаем, пояснение заменяем. */
+    public const RATIONALE_STUB = 'Пояснение к покупке недоступно — проверьте факты ниже';
+
     private readonly Rulebook $rulebook;
+
+    private readonly StageReasons $reasons;
+
+    private readonly CanonicalQuestions $questions;
 
     public function __construct(
         private readonly LlmClient $llm,
@@ -31,8 +39,17 @@ final class OperationClassifier
         private readonly ResponseValidator $validator,
         private readonly StagePolicy $policy,
         ?Rulebook $rulebook = null,
+        ?StageReasons $reasons = null,
+        ?CanonicalQuestions $questions = null,
     ) {
         $this->rulebook = $rulebook ?? Rulebook::fromFile();
+        $this->reasons = $reasons ?? new StageReasons(config('decomposition.stage_reasons_path'));
+        $this->questions = $questions ?? new CanonicalQuestions;
+    }
+
+    public function questions(): CanonicalQuestions
+    {
+        return $this->questions;
     }
 
     public function rulebook(): Rulebook
@@ -62,13 +79,19 @@ final class OperationClassifier
             }
 
             $result = $this->validator->validate($raw, $this->rulebook);
-            if ($result->ok) {
+            if ($result->ok && ($result->stageNames === [] || $attempts >= self::MAX_ATTEMPTS)) {
                 break;
             }
 
-            LlmLog::channel()->warning('llm.invalid_response', ['attempt' => $attempts, 'errors' => $result->errors]);
+            // Суммы и схема — ошибка (повтор, затем error). Названия этапов в rationale (SPEC v1.6) — только повод
+            // для одного повтора: во втором ответе они не ошибка, rationale заменяется заглушкой (ниже).
+            $error = $result->ok ? ResponseValidator::STAGE_NAMES_ERROR : $result->errorText();
+            LlmLog::channel()->warning($result->ok ? 'llm.rationale_stage_names' : 'llm.invalid_response', [
+                'attempt' => $attempts,
+                'errors' => $result->ok ? $result->stageNames : $result->errors,
+            ]);
             $messages[] = ['role' => 'assistant', 'content' => $raw];
-            $messages[] = ['role' => 'user', 'content' => 'Ответ не прошёл проверку: '.$result->errorText()
+            $messages[] = ['role' => 'user', 'content' => 'Ответ не прошёл проверку: '.$error
                 .'. Верни исправленный ответ: только JSON-объект строго по формату из инструкции.'];
             $prompt = PromptBuilder::render($messages);
         }
@@ -100,6 +123,8 @@ final class OperationClassifier
                     $previous->methodologyStage,
                     $previous->baselineConflict,
                     $previous->summary,
+                    $previous->taskReason,
+                    $previous->methodologyReason,
                 ),
                 status: $op->status === OperationStatus::Error
                     ? ($previous === null ? OperationStatus::New : self::statusFor($previous))
@@ -110,19 +135,26 @@ final class OperationClassifier
             );
         }
 
+        $rationale = $result->rationale;
+        if ($result->stageNames !== []) {
+            LlmLog::channel()->warning('llm.rationale_stage_names_replaced', ['stage_names' => $result->stageNames, 'rationale' => $rationale]);
+            $rationale = self::RATIONALE_STUB;
+        }
+
         $seed = $op->seed;
-        $classification = new Classification(
+        $classification = (new Classification(
             facts: $result->facts,
             confidence: $result->confidence,
-            rationale: $result->rationale,
+            rationale: $rationale,
             ruleIds: $result->ruleIds,
-            questions: $result->questions,
+            // SPEC v1.6 п. 4: вопрос задаёт код — один канонический, по недостающему факту.
+            questions: $this->questions->forFacts($result->facts, $result->questions),
             scopeViolation: null,
             taskStage: $this->policy->taskStage($result->facts, $seed),
             methodologyStage: $this->policy->methodologyStage($result->facts, $seed),
             baselineConflict: $this->policy->baselineConflict($result->facts, $seed),
             summary: $result->summary,
-        );
+        ))->withReasons($this->reasons);
 
         return $op->with(
             status: self::statusFor($classification),

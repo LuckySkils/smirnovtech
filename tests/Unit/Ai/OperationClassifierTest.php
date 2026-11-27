@@ -257,4 +257,107 @@ class OperationClassifierTest extends TestCase
 
         $this->assertSame(OperationStatus::Proposed, $result->status);
     }
+    // --- SPEC v1.6 ---
+
+    public function test_v16_stage_reasons_built_by_code(): void
+    {
+        $op2 = $this->classifier(new FakeLlmClient([FakeLlmClient::answer(['purchase_kind' => 'extra_core_product', 'summary' => 'докупки для новых сотрудников'])]))
+            ->classify($this->op('op2'), $this->baseline);
+        $c = $op2->classification;
+        $this->assertSame('Удержание: повторная покупка действующих клиентов, в CRM не отмечена как развитие', $c->taskReason);
+        $this->assertSame('Развитие: рост потребления действующего клиента — докупка в дополнение к имеющемуся', $c->methodologyReason);
+        $this->assertSame($c->taskReason, $c->toArray()['taskReason']);
+
+        $conflict = $this->classifier(new FakeLlmClient([FakeLlmClient::answer(['client_status' => 'new', 'purchase_kind' => 'first_purchase'])]))
+            ->classify($this->op('op1'), $this->baseline);
+        $this->assertSame('Удержание: по данным это не первая покупка — клиенты уже покупали раньше', $conflict->classification->taskReason);
+    }
+
+    public function test_v16_stage_names_in_rationale_retry_once(): void
+    {
+        $llm = new FakeLlmClient([
+            FakeLlmClient::answer(['rationale' => 'Это Удержание: клиенты продлили обслуживание.']),
+            FakeLlmClient::answer(),
+        ]);
+
+        $result = $this->classifier($llm)->classify($this->op('op1'), $this->baseline);
+
+        $this->assertSame(OperationStatus::Proposed, $result->status);
+        $this->assertSame(2, $result->trace['attempts']);
+        $this->assertStringContainsString('не называй этапы', $llm->calls[1]['messages'][3]['content']);
+        $this->assertSame(json_decode(FakeLlmClient::answer(), true)['rationale'], $result->classification->rationale);
+    }
+
+    public function test_v16_stage_names_twice_accept_facts_with_stub(): void
+    {
+        $llm = new FakeLlmClient([
+            FakeLlmClient::answer(['rationale' => 'Это удержание.']),
+            FakeLlmClient::answer(['rationale' => 'Всё равно в воронку удержания.']),
+        ]);
+
+        $result = $this->classifier($llm)->classify($this->op('op1'), $this->baseline);
+
+        $this->assertSame(OperationStatus::Proposed, $result->status);
+        $this->assertSame(PurchaseKind::ServiceRenewal, $result->classification->facts->purchaseKind);
+        $this->assertSame(OperationClassifier::RATIONALE_STUB, $result->classification->rationale);
+        $this->assertCount(2, $llm->calls, 'не больше одного повтора');
+    }
+
+    public function test_v16_money_has_priority_over_stage_names(): void
+    {
+        $llm = new FakeLlmClient([
+            FakeLlmClient::answer(['rationale' => 'Удержание на 2 млн.']),
+            FakeLlmClient::answer(['rationale' => 'Удержание на 2 млн.']),
+        ]);
+
+        $result = $this->classifier($llm)->classify($this->op('op1'), $this->baseline);
+
+        $this->assertSame(OperationStatus::Error, $result->status, 'суммы — ошибка после повтора, а не заглушка');
+    }
+
+    /** @return array<string, array{array, ?string}> */
+    public static function canonicalQuestionCases(): array
+    {
+        $q = [['about' => 'client_status', 'text' => 'Свой вопрос модели?', 'options' => ['А', 'Б']]];
+
+        return [
+            'purchase_kind unknown' => [['purchase_kind' => 'unknown', 'confidence' => 'low', 'questions' => $q], 'purchase_kind'],
+            'client_status unknown' => [['client_status' => 'unknown', 'confidence' => 'low', 'questions' => $q], 'client_status'],
+            'оба unknown' => [['client_status' => 'unknown', 'purchase_kind' => 'unknown', 'confidence' => 'low', 'questions' => $q], 'purchase_kind'],
+            'факты известны, модель спросила' => [['confidence' => 'low', 'questions' => $q], 'purchase_kind'],
+            'unknown без вопроса модели' => [['purchase_kind' => 'unknown', 'confidence' => 'low'], 'purchase_kind'],
+            'всё ясно' => [[], null],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('canonicalQuestionCases')]
+    public function test_v16_canonical_question_by_missing_fact(array $override, ?string $about): void
+    {
+        $result = $this->classifier(new FakeLlmClient([FakeLlmClient::answer($override)]))->classify($this->op('op3'), $this->baseline);
+        $questions = $result->classification->questions;
+
+        if ($about === null) {
+            $this->assertSame([], $questions);
+
+            return;
+        }
+        $this->assertCount(1, $questions);
+        $this->assertSame($about, $questions[0]->about->value);
+        $this->assertSame(OperationStatus::NeedsClarification, $result->status);
+        if ($about === 'purchase_kind') {
+            $this->assertSame('Это замена старого оборудования, докупка в дополнение к имеющемуся или клиенты долго у вас не покупали?', $questions[0]->text);
+            $this->assertSame(['Замена старого оборудования', 'Докупка в дополнение к имеющемуся', 'Клиенты долго у вас не покупали', 'Другое'], $questions[0]->options);
+        } else {
+            $this->assertSame('Эти клиенты покупали у вас в прошлом году?', $questions[0]->text);
+            $this->assertSame(['Да', 'Нет, давно не покупали'], $questions[0]->options);
+        }
+    }
+
+    public function test_v16_other_answer_detection(): void
+    {
+        $q = $this->classifier(new FakeLlmClient([]))->questions();
+        $this->assertTrue($q->isOther('Другое'));
+        $this->assertTrue($q->isOther('  другое '));
+        $this->assertFalse($q->isOther('Другое оборудование'));
+    }
 }

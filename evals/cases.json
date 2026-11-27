@@ -1,5 +1,5 @@
 {
-  "_doc": "AI-кейсы SPEC §8.2. type = slot (кейс 7): выбор слота чата SlotMatcher'ом — text, free (свободные слоты), expect.slot; остальные кейсы — разбор операции. Запуск: php artisan evals:run --runs=3 [--case=3a]. history: kind = description | answer (about = client_status | purchase_kind). previous — факты прошлого разбора (кейс 5). expect: множества допустимых значений; все проверки обязательны на каждом прогоне. Дополнительно всегда проверяется: статус не error, rationale не пустой и без сумм.",
+  "_doc": "AI-кейсы SPEC §8.2. type = slot (кейс 7): выбор слота чата SlotMatcher'ом — text, free (свободные слоты), expect.slot; остальные кейсы — разбор операции. Запуск: php artisan evals:run --runs=3 [--case=3a]. history: kind = description | answer (about = client_status | purchase_kind). previous — факты прошлого разбора (кейс 5). expect: множества допустимых значений; все проверки обязательны на каждом прогоне. Дополнительно всегда проверяется: статус не error, rationale не пустой и без сумм. then_answer + expect_after (кейс 8, SPEC v1.6 п. 5): второй шаг — ответ на вопрос кода; «Другое» обрабатывает код без модели. expect_after: status, not_counted (операция не разнесена), asks_more (есть вопрос или просьба описать).",
   "cases": [
     {
       "id": "1",
@@ -196,6 +196,24 @@
       ],
       "expect": {
         "slot": "op2"
+      }
+    },
+    {
+      "id": "8",
+      "title": "op3, исходный текст → вопрос → ответ «Другое»",
+      "op": "op3",
+      "history": [],
+      "expect": {
+        "has_questions": true,
+        "about": [
+          "purchase_kind"
+        ]
+      },
+      "then_answer": "Другое",
+      "expect_after": {
+        "status": "needs_clarification",
+        "not_counted": true,
+        "asks_more": true
       }
     }
   ]

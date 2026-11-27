@@ -2,7 +2,7 @@
 // список «Что нужно для цели» и цепочка расчёта новых. Пересчёт при отпускании ползунка и при blur/Enter в поле.
 import { useState } from 'react';
 import { parseInput, signedPercent, toInput } from '../../lib/format';
-import { goalNeeds, growth, largestRemainderPercents, newClientsChain, short, warningPhrase } from '../../lib/simple';
+import { deviationOf, goalNeeds, growth, growthWarn, largestRemainderPercents, newClientsChain, short, warningPhrase } from '../../lib/simple';
 import { usePost } from '../../lib/usePost';
 import type { FlowProps, ScenarioValueKey, Stage } from '../../types';
 import { Spinner } from '../ui';
@@ -112,9 +112,10 @@ export default function SimpleScenario({ props }: { props: FlowProps }) {
             </div>
 
             <div className="grid gap-x-8 gap-y-5 md:grid-cols-2">
-                <Slider label="Конверсия лид → клиент" spec={ranges.conversion} fact={(factOf('conversion') ?? b.conversionBp) / 100} digits={1} suffix="%" {...field('conversion')} />
-                <Slider label="Средний чек новых" spec={ranges.avgNew} fact={(factOf('avg_new') ?? b.avgNew) / 1000} digits={0} suffix="тыс." {...field('avgNew')} />
-                <Slider label="Средний чек развития" spec={ranges.avgDev} fact={(factOf('avg_dev') ?? b.crmDevAvg) / 1000} digits={0} suffix="тыс." {...field('avgDev')} />
+                {/* SPEC v1.6 п. 1: у вводимых рычагов — прирост к факту и ⚠ при росте выше порога W1, как у строк итога. */}
+                <Slider label="Конверсия лид → клиент" spec={ranges.conversion} fact={(factOf('conversion') ?? b.conversionBp) / 100} digits={1} suffix="%" threshold={w1ThresholdBp} {...field('conversion')} />
+                <Slider label="Средний чек новых" spec={ranges.avgNew} fact={(factOf('avg_new') ?? b.avgNew) / 1000} digits={0} suffix="тыс." threshold={w1ThresholdBp} {...field('avgNew')} />
+                <Slider label="Средний чек развития" spec={ranges.avgDev} fact={(factOf('avg_dev') ?? b.crmDevAvg) / 1000} digits={0} suffix="тыс." threshold={w1ThresholdBp} {...field('avgDev')} />
                 <div />
                 <Slider label="Доля удержания" spec={ranges.share} fact={factShares[1]} digits={0} suffix="%" {...shareField('retention')} />
                 <Slider label="Доля развития" spec={ranges.share} fact={factShares[2]} digits={0} suffix="%" {...shareField('development')} />
@@ -230,14 +231,26 @@ function Slider({
     onChange,
     onCommit,
     disabled,
-}: FieldProps & { label: string; spec: SliderSpec; fact: number; digits: number; suffix: string }) {
+    threshold,
+}: FieldProps & { label: string; spec: SliderSpec; fact: number; digits: number; suffix: string; threshold?: number }) {
     const pos = ((clamp(fact, spec) - spec.min) * 100) / (spec.max - spec.min);
     const unit = suffix === '%' ? '%' : ` ${suffix}`;
+    // Прирост к факту — только у рычагов с порогом (конверсия, чеки); у долей не показываем.
+    const dev = threshold === undefined ? null : deviationOf(value, fact);
+    const warn = threshold !== undefined && growthWarn(dev, threshold);
     return (
         <div>
             <span className="flex items-baseline justify-between gap-2 text-sm">
                 <span className="text-fg-soft">{label}</span>
-                <NumberInput value={value} onChange={onChange} onCommit={onCommit} disabled={disabled} digits={digits} suffix={suffix} ariaLabel={label} />
+                <span className="inline-flex items-baseline gap-2">
+                    <NumberInput value={value} onChange={onChange} onCommit={onCommit} disabled={disabled} digits={digits} suffix={suffix} ariaLabel={label} />
+                    {dev !== null && (
+                        <span className={`w-16 text-right tabular-nums ${warn ? 'text-warn-fg' : 'text-muted'}`} data-testid="lever-growth">
+                            {growth(dev)}
+                            {warn && <span title="Сильно дальше от факта, чем обычный шаг роста"> ⚠</span>}
+                        </span>
+                    )}
+                </span>
             </span>
             <input
                 type="range"

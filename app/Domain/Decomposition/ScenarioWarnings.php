@@ -22,11 +22,11 @@ final class ScenarioWarnings
     {
         $warnings = [];
 
-        // W1: любая величина отклонилась от факта больше порога
+        // W1 (v1.6): величина выросла к факту больше порога. Снижение — пессимистичное допущение, не подсвечиваем.
         $limit = (int) $thresholds['w1_deviation_bp'];
         $w1 = array_values(array_filter(
             self::W1_KEYS,
-            fn (string $k) => ($d = $r->value($k)?->deviationBp) !== null && abs($d) > $limit,
+            fn (string $k) => ($d = $r->value($k)?->deviationBp) !== null && $d > $limit,
         ));
         if ($w1 !== []) {
             $warnings[] = new Warning(WarningCode::W1,
@@ -55,15 +55,18 @@ final class ScenarioWarnings
                 ['retention_revenue']);
         }
 
-        // W5: доля новых выше факта — перекрёстным умножением, без округлённых долей
+        // W5 (v1.6): доля новых выше факта. Обе доли — в одинаковой точности, целые проценты (half up),
+        // сравнение строгое: 66,67% факта и 67% сценария — одно и то же «67%», W5 нет.
         $new = $r->value('new_revenue')?->value ?? 0;
         $factNew = $base->revenue(Stage::Acquisition);
         $factTotal = $base->totalRevenue;
         $t = $r->targetRevenue;
-        if ($t > 0 && $factTotal > 0 && $new * $factTotal > $factNew * $t) {
-            $from = IntMath::percent(IntMath::shareBp($factNew, $factTotal));
-            $to = IntMath::percent(IntMath::shareBp($new, $t));
-            $warnings[] = new Warning(WarningCode::W5, "Устойчивость снизилась: доля новых {$from} → {$to}", ['new_revenue']);
+        if ($t > 0 && $factTotal > 0) {
+            $from = IntMath::roundDiv($factNew * 100, $factTotal);
+            $to = IntMath::roundDiv($new * 100, $t);
+            if ($to > $from) {
+                $warnings[] = new Warning(WarningCode::W5, "Устойчивость снизилась: доля новых {$from}% → {$to}%", ['new_revenue']);
+            }
         }
 
         return $warnings;

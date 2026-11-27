@@ -233,4 +233,37 @@ class ScenarioCalculatorTest extends TestCase
         $this->assertSame(182, $this->v($r, 'clients'));
         $this->assertSame(792, $this->v($r, 'leads'));
     }
+    // --- v1.6 ---
+
+    /** SPEC v1.6 п. 1: W1 только на рост, в т.ч. у вводимых рычагов. Конверсия 38% при факте 20% → +90%. */
+    public function test_v16_w1_conversion_growth(): void
+    {
+        $r = $this->scenario($this->input(4_500_000, conv: 3800));
+        $this->assertSame(9000, $r->value('conversion')->deviationBp);
+        $w = $this->warnings($this->input(4_500_000, conv: 3800));
+        $this->assertContains('conversion', $w['W1']);
+    }
+
+    /** SPEC v1.6 п. 1: снижение конверсии (15% при факте 20% = −25%… и ниже) W1 не даёт. */
+    public function test_v16_w1_ignores_decrease(): void
+    {
+        $w = $this->warnings($this->input(4_500_000, conv: 1500));
+        $this->assertNotContains('conversion', $w['W1'] ?? []);
+        $w = $this->warnings($this->input(4_500_000, conv: 1000));
+        $this->assertNotContains('conversion', $w['W1'] ?? [], 'конверсия −50% — снижение, не подсвечиваем');
+    }
+
+    /** SPEC v1.6 п. 2: значения по умолчанию простого режима (доли 67/22/11) → W5 нет (67% = 67%). */
+    public function test_v16_simple_defaults_no_w5(): void
+    {
+        $w = $this->warnings($this->input(6_000_000, [6700, 2200, 1100], 2000, 100_000, 50_000));
+        $this->assertArrayNotHasKey('W5', $w);
+    }
+
+    /** SPEC v1.6 п. 2: доля 68% при факте 67% → W5 есть (строго больше в целых процентах). */
+    public function test_v16_w5_integer_percent(): void
+    {
+        $w = $this->warnings($this->input(6_000_000, [6800, 2100, 1100]));
+        $this->assertArrayHasKey('W5', $w);
+    }
 }

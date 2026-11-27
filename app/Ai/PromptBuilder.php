@@ -9,11 +9,14 @@ use InvalidArgumentException;
 
 /**
  * Сообщения для LLM (SPEC §4): системный промпт из resources/methodology/prompt.md
- * (плейсхолдеры {{rules}}, {{crm_dev_avg}}) + контекст операции. Весь пользовательский текст — внутри <user_text>.
+ * (плейсхолдеры {{rules}}, {{crm_dev_avg}}, {{banned_terms}}) + контекст операции. Весь пользовательский текст — внутри <user_text>.
  */
 final class PromptBuilder
 {
-    public function __construct(private readonly ?string $templatePath = null) {}
+    public function __construct(
+        private readonly ?string $templatePath = null,
+        private readonly ?BannedTerms $banned = null,
+    ) {}
 
     /** @return array<int, array{role: string, content: string}> */
     public function build(Operation $op, Baseline $baseline, Rulebook $rulebook): array
@@ -44,6 +47,8 @@ final class PromptBuilder
         return trim(strtr($template, [
             '{{rules}}' => $rulebook->toPromptList(),
             '{{crm_dev_avg}}' => self::rub($baseline->crmDevAvg()),
+            // SPEC v1.6 п. 6: язык для руководителя — запрещённые слова из banned-terms.json.
+            '{{banned_terms}}' => ($this->banned ?? new BannedTerms)->forPrompt(),
         ]));
     }
 

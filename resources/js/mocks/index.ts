@@ -112,6 +112,8 @@ const op3Question: Classification = {
     policyDiff: true,
     baselineConflict: null,
     summary: null,
+    taskReason: null,
+    methodologyReason: null,
 };
 
 // Для демо карточек: декомпозиция task взята из фикстуры «task, все подтверждены» (12/4/2/0/0),
@@ -204,7 +206,7 @@ const c: FlowProps = {
         {
             ...op2Confirmed,
             history: [{ kind: 'description', text: 'На самом деле там было 3 млн, и ещё продали новому клиенту на 500 тыс.', about: null, at: '2026-11-27T10:15:00+03:00' }],
-            scopeMessage: 'Суммы за период зафиксированы, уточняем только механику операции',
+            scopeMessage: 'Суммы за период зафиксированы, уточняем только, что это были за покупки',
         },
         {
             ...newOperation(2),
@@ -223,6 +225,8 @@ const c: FlowProps = {
                 policyDiff: false,
                 baselineConflict: conflictText,
                 summary: null,
+                taskReason: null,
+                methodologyReason: null,
             },
             overrideFacts: { clientStatus: 'existing_active', purchaseKind: 'planned_replacement', consumptionUnit: null },
             overrideComment: 'Уточнил у менеджеров: клиенты заменили изношенное оборудование по графику.',
@@ -314,6 +318,8 @@ const d: FlowProps = {
                 policyDiff: true,
                 baselineConflict: conflictText,
                 summary: null,
+                taskReason: null,
+                methodologyReason: null,
             },
             trace: trace('op3', { client_status: 'new', purchase_kind: 'first_purchase', rule_ids: ['R1'] }),
         },

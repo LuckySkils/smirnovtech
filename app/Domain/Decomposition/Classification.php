@@ -22,8 +22,23 @@ final readonly class Classification
         public Stage $taskStage,
         public Stage $methodologyStage,
         public ?string $baselineConflict,
-        public ?string $summary = null,     // SPEC v1.4: механика человеческим языком, только для показа
+        public ?string $summary = null,     // SPEC v1.4: что купили, человеческим языком, только для показа
+        public ?string $taskReason = null,         // SPEC v1.6: фраза про этап по правилу задания — собирает код (StageReasons)
+        public ?string $methodologyReason = null,  // SPEC v1.6: то же по методологии
     ) {}
+
+    /** Копия с фразами про этапы по шаблонам (SPEC v1.6 п. 3). */
+    public function withReasons(StageReasons $reasons): self
+    {
+        $conflict = $this->baselineConflict !== null;
+
+        return new self(
+            $this->facts, $this->confidence, $this->rationale, $this->ruleIds, $this->questions, $this->scopeViolation,
+            $this->taskStage, $this->methodologyStage, $this->baselineConflict, $this->summary,
+            $reasons->task($this->taskStage, $conflict),
+            $reasons->methodology($this->methodologyStage, $conflict),
+        );
+    }
 
     public function policyDiff(): bool
     {
@@ -43,6 +58,8 @@ final readonly class Classification
             Stage::from($a['methodologyStage']),
             $a['baselineConflict'] ?? null,
             $a['summary'] ?? null,          // сессии до v1.4 поля не знают
+            $a['taskReason'] ?? null,       // сессии до v1.6
+            $a['methodologyReason'] ?? null,
         );
     }
 
@@ -60,6 +77,8 @@ final readonly class Classification
             'policyDiff' => $this->policyDiff(),
             'baselineConflict' => $this->baselineConflict,
             'summary' => $this->summary,
+            'taskReason' => $this->taskReason,
+            'methodologyReason' => $this->methodologyReason,
         ];
     }
 }

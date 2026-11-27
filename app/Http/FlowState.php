@@ -83,7 +83,7 @@ final class FlowState
      * @param 'user'|'system' $role
      * @param 'text'|'info'|'warning'|'question'|'analysis' $kind
      */
-    public function addChat(string $role, string $kind, string $text, ?string $operationId = null, ?array $question = null): void
+    public function addChat(string $role, string $kind, string $text, ?string $operationId = null, ?array $question = null, ?string $simpleText = null): void
     {
         $chat = $this->chat();
         $chat[] = [
@@ -93,6 +93,7 @@ final class FlowState
             'text' => $text,
             'operationId' => $operationId,
             'question' => $question,
+            'simpleText' => $simpleText,   // SPEC v1.6: текст для простого режима (null — как text)
             'at' => now()->toIso8601String(),
         ];
         $this->session->put(self::CHAT, $chat);

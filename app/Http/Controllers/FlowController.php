@@ -21,6 +21,7 @@ use App\Domain\Decomposition\ScenarioInput;
 use App\Domain\Decomposition\ScenarioWarnings;
 use App\Domain\Decomposition\Stage;
 use App\Domain\Decomposition\StagePolicy;
+use App\Domain\Decomposition\StageReasons;
 use App\Http\FlowState;
 use App\Http\OperationChat;
 use Illuminate\Http\RedirectResponse;
@@ -155,13 +156,20 @@ class FlowController extends Controller
         return $this->back();
     }
 
-    public function answer(Request $request, string $id, OperationClassifier $classifier): RedirectResponse
+    public function answer(Request $request, string $id, OperationClassifier $classifier, OperationChat $chat): RedirectResponse
     {
         $op = $this->findOrFail($id);
         $data = $request->validate([
             'about' => ['required', Rule::enum(QuestionAbout::class)],
             'answer' => ['required', 'string', 'max:500'],
         ]);
+
+        // SPEC v1.6 п. 5: «Другое» без текста — модель не вызываем, просим описать своими словами.
+        if ($classifier->questions()->isOther($data['answer'])) {
+            $chat->askOwnWords($op);
+
+            return $this->back();
+        }
 
         $op = $classifier->withAnswer($op, QuestionAbout::from($data['about']), trim($data['answer']));
         $this->state->save($classifier->classify($op, $this->baseline));
@@ -182,7 +190,7 @@ class FlowController extends Controller
         return $this->back();
     }
 
-    public function override(Request $request, string $id): RedirectResponse
+    public function override(Request $request, string $id, StageReasons $reasons): RedirectResponse
     {
         $op = $this->findOrFail($id);
         $data = $request->validate([
@@ -198,7 +206,7 @@ class FlowController extends Controller
         );
         $prev = $op->classification;
         // Этапы и конфликт с baseline пересчитываются по ручным фактам (CONTRACTS §4).
-        $classification = new Classification(
+        $classification = (new Classification(
             facts: $facts,
             confidence: $prev?->confidence ?? Confidence::High,
             rationale: 'Выбрано вручную: '.trim($data['comment']),
@@ -208,8 +216,8 @@ class FlowController extends Controller
             taskStage: $this->policy->taskStage($facts, $op->seed),
             methodologyStage: $this->policy->methodologyStage($facts, $op->seed),
             baselineConflict: $this->policy->baselineConflict($facts, $op->seed),
-            summary: null,              // механика модели к ручным фактам не относится (SPEC v1.4)
-        );
+            summary: null,              // описание покупки от модели к ручным фактам не относится (SPEC v1.4)
+        ))->withReasons($reasons);
 
         $this->state->save($op->with(
             status: OperationStatus::Overridden,

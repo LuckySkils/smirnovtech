@@ -74,7 +74,12 @@ Classification {
   bool $policyDiff; ?string $baselineConflict;   // текст объяснения или null
   ?string $summary;                   // v1.4: механика человеческим языком из ответа модели; null — не прошла
                                       // проверку, ручной выбор или старая сессия. UI: summary ?? подпись purchase_kind
+  ?string $taskReason;                // v1.6: фраза про этап по правилу задания — собирает код (StageReasons,
+  ?string $methodologyReason;         // resources/methodology/stage-reasons.json), не модель; null — сессия до v1.6
 }
+// v1.6: questions — не больше одного, канонический вопрос кода (CanonicalQuestions, questions.json) по недостающему
+// факту: purchase_kind = unknown → про покупку (с вариантом «Другое»); иначе client_status = unknown → про клиента;
+// модель спросила при известных фактах → про покупку.
 ```
 
 ## 4. Сигнатуры (чистый PHP, без сети)
@@ -170,6 +175,12 @@ PolicyDiff { int $amount; array $items; }  // items: [{operationId, amount, task
 непустая, `mb_strlen` ≤ 80, нет ни одной цифры (`\p{Nd}`). Не прошла — `summary = null` без ошибки и без повтора
 (warning `llm.summary_dropped` в llm.log). Только для показа, в расчёт не идёт. Ручной выбор (override) — `null`.
 Evals: в каждом прогоне с фактами (кроме scope_violation и выбора слота) сырая `summary` модели проходит эту проверку.
+*(v1.6)* Названия этапов в `rationale` (основы привлечени|удержани|развити|возврат|воронк, без учёта регистра,
+`ResponseValidator::stageNames`) — не ошибка схемы: `ValidationResult::$stageNames`, классификатор делает один повтор;
+если и во втором ответе они есть — факты принимаются, `rationale = OperationClassifier::RATIONALE_STUB`, warning
+`llm.rationale_stage_names_replaced`. Суммы в rationale — приоритетнее (повтор, затем error).
+*(v1.6)* Язык: `resources/methodology/banned-terms.json` (`BannedTerms`) — в промпт ({{banned_terms}}) и в evals
+(rationale и summary без этих слов).
 
 ## 6. Props страницы `Flow` (Inertia) и ответы POST
 
@@ -201,6 +212,8 @@ type ChatMessage = {
     candidates: string[] | null;      // выбор слота: id кандидатов, параллельно options
     sourceText: string | null;        // выбор слота: исходное сообщение пользователя
   } | null;
+  simpleText?: string | null;         // v1.6, kind = analysis: текст для простого режима — «Операция 2 · 1 млн:
+                                      // {taskReason} · {summary}.», без «Почему»; null/нет — показывать text
   at: string;
 };
 ```
@@ -211,6 +224,9 @@ type ChatMessage = {
   С `operation_id`: ответ на вопрос этой операции или явный выбор свободного слота (сумма должна совпасть).
 - `POST /operations/example` — throttle 20/мин; свободные слоты заполняются текстами задания и разбираются.
 - `POST /operations/{id}/clear` — слот свободен (`Operation::fresh`), выручка уходит в «Не разнесено».
+- *(v1.6)* Ответ «Другое» (trim, без учёта регистра; через `/message` при ожидающем вопросе или `/operations/{id}/answer`)
+  модель не вызывает: в чат — info «Опишите, пожалуйста, своими словами, что это были за покупки.», операция остаётся
+  `needs_clarification` с тем же вопросом, следующее сообщение — ответ своими словами — уходит в модель.
 
 `SlotMatcher::match(string $text, OperationSeed[] $candidates): SlotMatch {?slot, prompt, response, ?error}` —
 промпт `resources/methodology/slot-prompt.md`, схема `{"slot": enum кандидатов}` (title `slot_choice`, без null).
