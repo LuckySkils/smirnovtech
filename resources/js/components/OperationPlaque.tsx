@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { money } from '../lib/format';
 import { useMode } from '../lib/mode';
-import { simpleStageName } from '../lib/simple';
+import { mechanic, simpleStageName } from '../lib/simple';
 import { usePost } from '../lib/usePost';
 import type { FlowProps, Operation } from '../types';
 import OperationCard, { statusTone } from './OperationCard';
@@ -51,7 +51,9 @@ export default function OperationPlaque({ op, props }: { op: Operation; props: F
                     {stage && facts && (
                         <span className="text-fg-soft">
                             · {isSimple ? simpleStageName[stage] : labels.stage[stage]}
-                            {!(isSimple && facts.purchaseKind === 'unknown') && <> · {labels.purchaseKind[facts.purchaseKind]}</>}
+                            {isSimple
+                                ? mechanic(op, labels) && <> · {mechanic(op, labels)}</>
+                                : <> · {labels.purchaseKind[facts.purchaseKind]}</>}
                         </span>
                     )}
                 </button>

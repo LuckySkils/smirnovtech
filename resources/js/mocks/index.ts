@@ -110,6 +110,7 @@ const op3Question: Classification = {
     methodologyStage: 'unclear',
     policyDiff: true,
     baselineConflict: null,
+    summary: null,
 };
 
 // Для демо карточек: декомпозиция task взята из фикстуры «task, все подтверждены» (12/4/2/0/0),
@@ -219,6 +220,7 @@ const c: FlowProps = {
                 methodologyStage: 'retention',
                 policyDiff: false,
                 baselineConflict: conflictText,
+                summary: null,
             },
             overrideFacts: { clientStatus: 'existing_active', purchaseKind: 'planned_replacement', consumptionUnit: null },
             overrideComment: 'Уточнил у менеджеров: клиенты заменили изношенное оборудование по графику.',
@@ -308,6 +310,7 @@ const d: FlowProps = {
                 methodologyStage: 'unclear',
                 policyDiff: true,
                 baselineConflict: conflictText,
+                summary: null,
             },
             trace: trace('op3', { client_status: 'new', purchase_kind: 'first_purchase', rule_ids: ['R1'] }),
         },

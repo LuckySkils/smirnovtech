@@ -44,7 +44,8 @@ const opsText = (ids: string[], opName: OpName) => ids.map(opName).join(', ');
 /** `tableOnly` — только таблица CEO-метрик (простой режим, под «Подробнее»). */
 export default function DecompositionSection({ props, tableOnly = false }: { props: FlowProps; tableOnly?: boolean }) {
     const { busy, post } = usePost();
-    const view = props.view;
+    // Таблица под «Подробнее» простого режима — всегда по правилу задания (SPEC v1.4).
+    const view: Policy = tableOnly ? 'task' : props.view;
     const d = props.decomposition[view];
     const insights = props.insights[view];
     const diff = props.policyDiff;

@@ -1,5 +1,5 @@
 // Тексты и форматирование простого режима (SPEC §5.0 v1.3): без кодов, без opN, человеческим языком.
-import type { FlowProps, Policy, ScenarioValue, ScenarioValueKey, Stage, Warning } from '../types';
+import type { FlowProps, Operation, ScenarioValue, ScenarioValueKey, Stage, Warning } from '../types';
 import { money, signedPercent } from './format';
 
 /** Названия этапов в простом режиме. */
@@ -35,22 +35,48 @@ export function plural(n: number, forms: [string, string, string]): string {
     return forms[2];
 }
 
-/** Одна фраза о разнице видов. */
-export function policyDiffPhrase(props: FlowProps, allConfirmed: boolean): string {
-    const diff = props.policyDiff;
-    if (diff.amount === 0 || diff.items.length === 0) {
-        return allConfirmed ? 'Разницы нет: оба способа дают одинаковую картину' : 'Пока разницы нет — подтвердите операции';
+/** Этап в предложном падеже: «1 млн в удержании». */
+const stageIn: Record<Stage, string> = {
+    acquisition: 'привлечении',
+    retention: 'удержании',
+    development: 'развитии',
+    reactivation: 'возврате',
+    unclear: 'неразобранном',
+};
+
+/** SPEC v1.4: что делать, если по методологии операция в другом этапе. */
+const methodologyAction: Record<Stage, string> = {
+    development: 'заводите такие покупки в CRM как развитие',
+    reactivation: 'заводите таких клиентов в воронку возврата',
+    unclear: 'уточните, что это за покупки',
+    retention: 'заводите такие покупки в CRM как удержание',
+    acquisition: 'заводите таких клиентов как новых',
+};
+
+/** SPEC v1.4: механика человеческим языком — summary модели или подпись purchase_kind (unknown не показываем). */
+export function mechanic(op: Operation, labels: FlowProps['labels']): string | null {
+    const c = op.classification;
+    if (op.status !== 'overridden' && c?.summary) return c.summary;
+    const facts = op.overrideFacts ?? c?.facts ?? null;
+    if (!facts || facts.purchaseKind === 'unknown') return null;
+    return labels.purchaseKind[facts.purchaseKind];
+}
+
+/**
+ * «Что сделать дальше», часть (а): по строке на подтверждённую операцию, у которой этап по методологии другой.
+ * «1 млн в удержании — докупки для новых сотрудников. По методологии это развитие: заводите такие покупки в CRM как развитие».
+ */
+export function stageActions(props: FlowProps): string[] {
+    const lines: string[] = [];
+    for (const op of props.operations) {
+        const c = op.classification;
+        if (!c || (op.status !== 'confirmed' && op.status !== 'overridden') || c.taskStage === c.methodologyStage) continue;
+        const what = mechanic(op, props.labels);
+        const m = c.methodologyStage;
+        const verdict = m === 'unclear' ? 'По методологии этап неясен' : `По методологии это ${stageInPhrase[m]}`;
+        lines.push(`${short(op.seed.amount)} в ${stageIn[c.taskStage]}${what ? ` — ${what}` : ''}. ${verdict}: ${methodologyAction[m]}`);
     }
-    // Суммируем по паре «как сейчас → по методологии».
-    const groups = new Map<string, { amount: number; task: Stage; methodology: Stage }>();
-    for (const i of diff.items) {
-        const k = `${i.taskStage}-${i.methodologyStage}`;
-        const g = groups.get(k) ?? { amount: 0, task: i.taskStage, methodology: i.methodologyStage };
-        g.amount += i.amount;
-        groups.set(k, g);
-    }
-    const parts = [...groups.values()].map((g) => `${short(g.amount)} — это ${stageInPhrase[g.methodology]}, а не ${stageInPhrase[g.task]}`);
-    return `По методологии ${parts.join('; ')}`;
+    return lines;
 }
 
 /** Метрика «нужно посчитать» внутри фразы «посчитать …». */
@@ -65,8 +91,9 @@ const metricToCompute: Record<string, string> = {
 
 const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 
-/** Блок «Что посчитать дальше»: 3–4 пункта из метрик «нужно посчитать» и действий, без кодов. */
-export function nextSteps(props: FlowProps, view: Policy): string[] {
+/** Блок «Что сделать дальше», часть (б): пункты «что посчитать» из метрик «нужно посчитать» и действий, без кодов. */
+function toCompute(props: FlowProps): string[] {
+    const view = 'task';
     const d = props.decomposition[view];
     const items: string[] = [];
 
@@ -94,7 +121,13 @@ export function nextSteps(props: FlowProps, view: Policy): string[] {
         items.push(t);
     }
 
-    return [...new Set(items)].slice(0, 4);
+    return [...new Set(items)];
+}
+
+/** SPEC v1.4 «Что сделать дальше»: (а) действия по этапу методологии, (б) 2–3 пункта «что посчитать»; всего не больше 5. */
+export function nextSteps(props: FlowProps): string[] {
+    const actions = stageActions(props).slice(0, 3);
+    return [...actions, ...toCompute(props).slice(0, Math.min(3, 5 - actions.length))];
 }
 
 /** Названия величин сценария внутри фразы. */
