@@ -62,7 +62,8 @@ final class PromptBuilder
                 ." ({$baseline->crmDevCount} покупок).",
             '',
             'Исходное описание от предпринимателя:',
-            self::wrap($seed->originalText),
+            // Описание из чата (SPEC §5.3a) заменяет текст задания.
+            self::wrap($op->userText ?? $seed->originalText),
         ];
 
         if ($op->history === []) {

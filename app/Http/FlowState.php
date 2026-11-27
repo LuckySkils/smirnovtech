@@ -20,6 +20,8 @@ final class FlowState
 
     private const SCENARIO = 'flow.scenario';
 
+    private const CHAT = 'flow.chat';
+
     public function __construct(private readonly Session $session, private readonly Baseline $baseline) {}
 
     /** @return array<string, Operation> по id, в порядке baseline */
@@ -71,8 +73,42 @@ final class FlowState
         $in === null ? $this->session->forget(self::SCENARIO) : $this->session->put(self::SCENARIO, $in->toArray());
     }
 
+    /** Лента чата (SPEC §5.3a): [{id, role, kind, text, operationId, question, at}] */
+    public function chat(): array
+    {
+        return $this->session->get(self::CHAT, []);
+    }
+
+    /**
+     * @param 'user'|'system' $role
+     * @param 'text'|'info'|'warning'|'question'|'analysis' $kind
+     */
+    public function addChat(string $role, string $kind, string $text, ?string $operationId = null, ?array $question = null): void
+    {
+        $chat = $this->chat();
+        $chat[] = [
+            'id' => 'm'.(count($chat) + 1),
+            'role' => $role,
+            'kind' => $kind,
+            'text' => $text,
+            'operationId' => $operationId,
+            'question' => $question,
+            'at' => now()->toIso8601String(),
+        ];
+        $this->session->put(self::CHAT, $chat);
+    }
+
+    /** @return string[] id свободных слотов (описание из чата ещё не введено) */
+    public function slotsFree(): array
+    {
+        return array_values(array_map(
+            fn (Operation $o) => $o->seed->id,
+            array_filter($this->operations(), fn (Operation $o) => ! $o->isOccupied()),
+        ));
+    }
+
     public function reset(): void
     {
-        $this->session->forget([self::OPS, self::VIEW, self::SCENARIO]);
+        $this->session->forget([self::OPS, self::VIEW, self::SCENARIO, self::CHAT]);
     }
 }

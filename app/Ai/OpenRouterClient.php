@@ -64,11 +64,13 @@ final class OpenRouterClient implements LlmClient
             return ['type' => 'json_object'];
         }
 
+        // Имя схемы — из title (operation_facts, slot_choice), иначе прежнее.
+        $name = preg_match('~^[A-Za-z0-9_-]{1,64}$~', (string) ($schema['title'] ?? '')) ? $schema['title'] : 'operation_facts';
         unset($schema['$schema'], $schema['title']);
 
         return [
             'type' => 'json_schema',
-            'json_schema' => ['name' => 'operation_facts', 'strict' => true, 'schema' => self::forProvider($schema)],
+            'json_schema' => ['name' => $name, 'strict' => true, 'schema' => self::forProvider($schema)],
         ];
     }
 

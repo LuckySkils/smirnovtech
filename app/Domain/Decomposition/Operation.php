@@ -11,6 +11,7 @@ final readonly class Operation
     /**
      * @param HistoryEntry[] $history
      * @param array{prompt: string, response: string, attempts: int}|null $trace для «Что ушло в модель»
+     * @param string|null $userText описание, введённое в чате (SPEC §5.3a); null — слот свободен
      */
     public function __construct(
         public OperationSeed $seed,
@@ -22,6 +23,7 @@ final readonly class Operation
         public ?string $scopeMessage = null,
         public ?string $error = null,
         public ?array $trace = null,
+        public ?string $userText = null,
     ) {}
 
     public static function fresh(OperationSeed $seed): self
@@ -32,6 +34,12 @@ final readonly class Operation
     public function with(mixed ...$changes): self
     {
         return new self(...array_merge(get_object_vars($this), $changes));
+    }
+
+    /** Слот занят описанием из чата (SPEC §5.3a). */
+    public function isOccupied(): bool
+    {
+        return $this->userText !== null;
     }
 
     /** Попадает ли операция в декомпозицию. */
@@ -58,6 +66,7 @@ final readonly class Operation
             'scopeMessage' => $this->scopeMessage,
             'error' => $this->error,
             'trace' => $this->trace,
+            'userText' => $this->userText,
         ];
     }
 
@@ -81,6 +90,7 @@ final readonly class Operation
             scopeMessage: $a['scopeMessage'] ?? null,
             error: $a['error'] ?? null,
             trace: $a['trace'] ?? null,
+            userText: $a['userText'] ?? null,
         );
     }
 }
