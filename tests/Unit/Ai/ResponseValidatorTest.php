@@ -127,4 +127,34 @@ class ResponseValidatorTest extends TestCase
         $this->assertStringStartsWith('Первая покупка нового клиента', $rb->text('R1'));
         $this->assertStringNotContainsString('**', $rb->toPromptList());
     }
+    // --- SPEC v1.6 п. 3, 6 ---
+
+    public static function stageNameTexts(): array
+    {
+        return [
+            'удержание' => ['Это удержание клиентов.', ['удержани']],
+            'регистр и падеж' => ['Отнесли в РАЗВИТИЕ и в воронку.', ['развити', 'воронк']],
+            'возврат' => ['Возврат после перерыва.', ['возврат']],
+            'привлечение' => ['Похоже на привлечение.', ['привлечени']],
+            'чисто' => ['Клиенты наняли новых сотрудников и купили им оборудование.', []],
+            'вернулись — не этап' => ['Клиенты вернулись после перерыва.', []],
+        ];
+    }
+
+    #[DataProvider('stageNameTexts')]
+    public function test_stage_names_in_rationale(string $text, array $found): void
+    {
+        $this->assertSame($found, ResponseValidator::stageNames($text));
+        $r = $this->validate(FakeLlmClient::answer(['rationale' => $text]));
+        $this->assertTrue($r->ok, 'названия этапов — не ошибка схемы, а повод для повтора в классификаторе');
+        $this->assertSame($found, $r->stageNames);
+    }
+
+    public function test_banned_terms(): void
+    {
+        $b = new \App\Ai\BannedTerms;
+        $this->assertSame(['механик', 'по правилам', 'R2'], $b->find('Механика покупки по правилам R2.'));
+        $this->assertSame(['юнит потребления'], $b->find('Юнит потребления — сотрудник.'));
+        $this->assertSame([], $b->find('Покупку отметили в CRM, по методологии это другое. R10 и R22 не в счёт.'));
+    }
 }
