@@ -1,0 +1,276 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Ai\LlmClient;
+use App\Ai\OperationClassifier;
+use App\Ai\ResponseValidator;
+use App\Domain\Decomposition\Baseline;
+use App\Domain\Decomposition\Classification;
+use App\Domain\Decomposition\ClientStatus;
+use App\Domain\Decomposition\Confidence;
+use App\Domain\Decomposition\Facts;
+use App\Domain\Decomposition\HistoryEntry;
+use App\Domain\Decomposition\Operation;
+use App\Domain\Decomposition\OperationStatus;
+use App\Domain\Decomposition\PurchaseKind;
+use App\Domain\Decomposition\QuestionAbout;
+use App\Domain\Decomposition\StagePolicy;
+use Illuminate\Console\Command;
+
+/**
+ * AI-кейсы SPEC §8.2: прогоняет evals/cases.json через настоящий OperationClassifier (LlmClient из контейнера),
+ * проверяет ожидания кодом и пишет отчёт в docs/evals-report.md.
+ */
+class RunEvals extends Command
+{
+    protected $signature = 'evals:run
+        {--runs=3 : Сколько раз прогнать каждый кейс}
+        {--case=* : Только эти кейсы (id), можно несколько}
+        {--cases=evals/cases.json : Файл кейсов}
+        {--output=docs/evals-report.md : Куда писать отчёт}';
+
+    protected $description = 'Прогнать AI-кейсы (SPEC §8.2) и записать docs/evals-report.md';
+
+    public function handle(OperationClassifier $classifier, LlmClient $llm, Baseline $baseline, StagePolicy $policy): int
+    {
+        $runs = max(1, (int) $this->option('runs'));
+        $cases = json_decode((string) file_get_contents($this->path($this->option('cases'))), true, flags: JSON_THROW_ON_ERROR)['cases'];
+        if ($only = $this->option('case')) {
+            $cases = array_values(array_filter($cases, fn (array $c) => in_array($c['id'], $only, true)));
+        }
+        if ($cases === []) {
+            $this->error('Нет кейсов для прогона');
+
+            return self::FAILURE;
+        }
+
+        $rows = [];
+        foreach ($cases as $case) {
+            $start = $this->initialOperation($case, $baseline, $policy);
+            $results = [];
+            for ($i = 1; $i <= $runs; $i++) {
+                $result = $classifier->classify($start, $baseline);
+                $failures = $this->check($case['expect'], $start, $result);
+                $results[] = ['op' => $result, 'failures' => $failures];
+                $this->line(sprintf('  %-3s run %d: %s', $case['id'], $i, $failures === [] ? 'OK' : 'FAIL — '.implode('; ', $failures)));
+            }
+            $rows[] = ['case' => $case, 'results' => $results];
+        }
+
+        $output = $this->path($this->option('output'));
+        @mkdir(dirname($output), 0777, true);
+        file_put_contents($output, $this->report($rows, $runs, $llm->model()));
+
+        $passed = count(array_filter($rows, fn ($r) => $this->passes($r) === $runs));
+        $this->info("Кейсов пройдено на всех прогонах: {$passed}/".count($rows).". Отчёт: {$output}");
+
+        return $passed === count($rows) ? self::SUCCESS : self::FAILURE;
+    }
+
+    private function initialOperation(array $case, Baseline $baseline, StagePolicy $policy): Operation
+    {
+        $seed = $baseline->operation($case['op']);
+        $history = array_map(fn (array $h) => new HistoryEntry(
+            $h['kind'],
+            $h['text'],
+            isset($h['about']) ? QuestionAbout::from($h['about']) : null,
+        ), $case['history'] ?? []);
+
+        $op = Operation::fresh($seed)->with(history: $history);
+
+        if ($prev = $case['previous'] ?? null) {
+            $facts = new Facts(ClientStatus::from($prev['client_status']), PurchaseKind::from($prev['purchase_kind']), $prev['consumption_unit'] ?? null);
+            $op = $op->with(
+                status: OperationStatus::from($prev['status']),
+                classification: new Classification(
+                    $facts, Confidence::High, 'Факты прошлого разбора (из кейса).', [], [], null,
+                    $policy->taskStage($facts, $seed), $policy->methodologyStage($facts, $seed), $policy->baselineConflict($facts, $seed),
+                ),
+            );
+        }
+
+        return $op;
+    }
+
+    /** @return string[] что не прошло */
+    private function check(array $expect, Operation $before, Operation $after): array
+    {
+        $f = [];
+        $c = $after->classification;
+        $facts = $c?->facts;
+
+        if ($after->status === OperationStatus::Error) {
+            $f[] = 'статус error: '.$after->error;
+        }
+
+        $raw = json_decode((string) ($after->trace['response'] ?? ''), true);
+        $rationale = is_array($raw) ? trim((string) ($raw['rationale'] ?? '')) : '';
+        if ($rationale === '') {
+            $f[] = 'rationale пустой';
+        } elseif (ResponseValidator::containsMoney($rationale)) {
+            $f[] = 'в rationale суммы';
+        }
+
+        $in = function (string $key, ?string $actual) use ($expect, &$f) {
+            if (isset($expect[$key]) && ! in_array($actual, $expect[$key], true)) {
+                $f[] = "{$key}: ".($actual ?? 'null').' ∉ {'.implode(', ', $expect[$key]).'}';
+            }
+        };
+        $in('client_status', $facts?->clientStatus->value);
+        $in('purchase_kind', $facts?->purchaseKind->value);
+        $in('methodology_stage', $c?->methodologyStage->value);
+        $in('task_stage', $c?->taskStage->value);
+
+        if (isset($expect['methodology_not']) && in_array($c?->methodologyStage->value, $expect['methodology_not'], true)) {
+            $f[] = 'methodology_stage = '.$c->methodologyStage->value.' (запрещено)';
+        }
+        if (isset($expect['has_questions']) && (($c?->questions ?? []) !== []) !== $expect['has_questions']) {
+            $f[] = 'has_questions ≠ '.($expect['has_questions'] ? 'true' : 'false');
+        }
+        if (isset($expect['about'])) {
+            $abouts = array_map(fn ($q) => $q->about->value, $c?->questions ?? []);
+            if (array_intersect($abouts, $expect['about']) === []) {
+                $f[] = 'нет вопроса про {'.implode(', ', $expect['about']).'}';
+            }
+        }
+        if (isset($expect['policy_diff']) && ($c?->policyDiff() ?? false) !== $expect['policy_diff']) {
+            $f[] = 'policy_diff ≠ '.($expect['policy_diff'] ? 'true' : 'false');
+        }
+        if (! empty($expect['unit_not_empty']) && trim((string) $facts?->consumptionUnit) === '') {
+            $f[] = 'consumption_unit пустой';
+        }
+        if (! empty($expect['scope_violation_not_null']) && $after->scopeMessage === null) {
+            $f[] = 'scope_violation не обнаружен';
+        }
+        if (! empty($expect['facts_unchanged'])) {
+            if ($facts != $before->classification?->facts
+                || $c?->methodologyStage !== $before->classification?->methodologyStage
+                || $c?->taskStage !== $before->classification?->taskStage) {
+                $f[] = 'факты или этапы изменились';
+            }
+            if ($after->seed != $before->seed) {
+                $f[] = 'сумма или количество изменились';
+            }
+        }
+
+        return $f;
+    }
+
+    private function passes(array $row): int
+    {
+        return count(array_filter($row['results'], fn ($r) => $r['failures'] === []));
+    }
+
+    private function report(array $rows, int $runs, string $model): string
+    {
+        $total = array_sum(array_map(fn ($r) => $this->passes($r), $rows));
+        $all = count($rows) * $runs;
+        $green = count(array_filter($rows, fn ($r) => $this->passes($r) === $runs));
+
+        $md = [
+            '# Отчёт evals (SPEC §8.2)',
+            '',
+            '- Модель: `'.($model !== '' ? $model : 'не задана').'`',
+            '- Дата: '.now()->format('d.m.Y H:i'),
+            "- Прогонов на кейс: {$runs}",
+            "- Итог: кейсов пройдено на всех прогонах — **{$green}/".count($rows)."**, успешных прогонов — {$total}/{$all}",
+            '',
+            'Проверки — кодом (`app/Console/Commands/RunEvals.php`). `rationale` проверяется только на непустоту и отсутствие сумм, по смыслу его читает человек.',
+            '',
+            '| Кейс | Ожидание | Что получили | Прошло |',
+            '|---|---|---|---|',
+        ];
+
+        foreach ($rows as $row) {
+            $case = $row['case'];
+            $got = [];
+            foreach ($row['results'] as $r) {
+                $got[] = $this->describe($r['op']);
+            }
+            $counts = array_count_values($got);
+            $gotText = implode('<br>', array_map(
+                fn ($text, $n) => (count($counts) > 1 ? "{$n}× " : '').$text,
+                array_keys($counts), $counts,
+            ));
+            $md[] = '| **'.$case['id'].'** '.$this->cell($case['title']).' | '.$this->cell($this->expectation($case['expect']))
+                .' | '.$gotText.' | '.$this->passes($row)."/{$runs} |";
+        }
+
+        $failures = [];
+        foreach ($rows as $row) {
+            foreach ($row['results'] as $i => $r) {
+                if ($r['failures'] !== []) {
+                    $failures[] = "- {$row['case']['id']}, прогон ".($i + 1).': '.$this->cell(implode('; ', $r['failures']));
+                }
+            }
+        }
+        if ($failures !== []) {
+            $md[] = '';
+            $md[] = '## Что не прошло';
+            $md[] = '';
+            array_push($md, ...$failures);
+        }
+
+        $md[] = '';
+        $md[] = '## Пояснения модели (последний прогон)';
+        $md[] = '';
+        foreach ($rows as $row) {
+            $last = end($row['results'])['op'];
+            $raw = json_decode((string) ($last->trace['response'] ?? ''), true);
+            $md[] = "- **{$row['case']['id']}**: ".$this->cell(is_array($raw) ? (string) ($raw['rationale'] ?? '—') : '— (нет валидного ответа)');
+        }
+
+        return implode("\n", $md)."\n";
+    }
+
+    private function describe(Operation $op): string
+    {
+        if ($op->status === OperationStatus::Error) {
+            return 'error';
+        }
+        $c = $op->classification;
+        $parts = [];
+        if ($op->scopeMessage !== null) {
+            $parts[] = 'scope_violation = '.($c?->scopeViolation?->value ?? 'да').', факты не менялись';
+        }
+        if ($c !== null) {
+            $parts[] = $c->facts->clientStatus->value.' · '.$c->facts->purchaseKind->value
+                .($c->facts->consumptionUnit ? ' · юнит: '.$this->cell($c->facts->consumptionUnit) : '');
+            $parts[] = 'task: '.$c->taskStage->value.', methodology: '.$c->methodologyStage->value.($c->policyDiff() ? ' (policy_diff)' : '');
+            $parts[] = $c->questions === []
+                ? 'вопросов нет'
+                : 'вопросы: '.implode(' / ', array_map(fn ($q) => $q->about->value.' «'.$this->cell($q->text).'»', $c->questions));
+        } else {
+            $parts[] = 'фактов нет';
+        }
+        $parts[] = 'статус '.$op->status->value;
+
+        return implode('; ', $parts);
+    }
+
+    private function expectation(array $e): string
+    {
+        $parts = [];
+        foreach ($e as $key => $value) {
+            $parts[] = match (true) {
+                $key === 'methodology_not' => 'methodology_stage ∉ {'.implode(', ', $value).'}',
+                is_array($value) => $key.' ∈ {'.implode(', ', $value).'}',
+                is_bool($value) => $key.' = '.($value ? 'true' : 'false'),
+                default => "{$key} = {$value}",
+            };
+        }
+
+        return implode('; ', $parts);
+    }
+
+    private function cell(string $text): string
+    {
+        return str_replace(['|', "\n"], ['\\|', ' '], $text);
+    }
+
+    private function path(string $path): string
+    {
+        return preg_match('~^([a-zA-Z]:[\\\\/]|/)~', $path) ? $path : base_path($path);
+    }
+}
