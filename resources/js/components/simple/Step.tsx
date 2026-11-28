@@ -26,13 +26,17 @@ export function Step({
                 type="button"
                 onClick={onToggle}
                 aria-expanded={false}
+                title={done && summary ? `${title}: ${summary}` : title}
                 className={`flex w-full items-baseline gap-2 rounded-lg border border-line px-5 py-3 text-left hover:bg-raised ${done ? 'bg-surface' : 'bg-surface/50 text-muted'}`}
             >
-                <span className={done ? 'text-ok-fg' : 'text-muted'} aria-hidden>
+                <span className={`shrink-0 ${done ? 'text-ok-fg' : 'text-muted'}`} aria-hidden>
                     {done ? '✓' : `${n}.`}
                 </span>
-                <span className="font-semibold">{title}</span>
-                {done && summary && <span className="text-fg-soft">: {summary}</span>}
+                {/* Одна строка: заголовок не переносится, хвост обрезается многоточием (SPEC v1.8). */}
+                <span className="min-w-0 flex-1 truncate" data-testid="step-line">
+                    <span className="font-semibold">{title}</span>
+                    {done && summary && <span className="text-fg-soft">: {summary}</span>}
+                </span>
             </button>
         );
     }
