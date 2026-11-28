@@ -13,6 +13,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // За HTTPS-прокси (nginx и т. п.) доверяем X-Forwarded-*: иначе ссылки на ассеты и редиректы
+        // строятся как http:// → Mixed Content. TRUSTED_PROXIES: «*» (по умолчанию) или список адресов через запятую.
+        $proxies = trim((string) env('TRUSTED_PROXIES', '*'));
+        $middleware->trustProxies(at: $proxies === '*' || $proxies === '' ? '*' : array_map('trim', explode(',', $proxies)));
+
         $middleware->web(prepend: [
             BasicAuth::class,
         ], append: [

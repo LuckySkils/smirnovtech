@@ -75,3 +75,20 @@ docker compose exec app php artisan evals:run --runs=3
 ```sh
 docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
+
+### Запуск за HTTPS-прокси
+
+Если приложение открывают через обратный прокси с HTTPS (nginx, Caddy, Traefik), задайте в `.env` адрес стенда — `APP_URL=https://demo.example.com` — и перезапустите: `docker compose up -d --force-recreate`. Приложение доверяет заголовкам `X-Forwarded-*` от прокси (`TRUSTED_PROXIES=*` по умолчанию; можно указать адрес прокси). Без этого ссылки на ассеты и редиректы строятся как `http://`, и браузер блокирует их (Mixed Content).
+
+Прокси должен передавать заголовки, например для nginx:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header X-Forwarded-Port $server_port;
+}
+```
