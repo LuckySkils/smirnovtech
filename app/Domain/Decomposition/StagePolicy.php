@@ -10,17 +10,32 @@ final class StagePolicy
     /** Вид «по методологии»: этап по механике покупки (R1–R6). */
     public function methodologyStage(Facts $f, OperationSeed $op): Stage
     {
+        return match ($this->methodologyRule($f, $op)) {
+            'R1' => Stage::Acquisition,
+            'R2' => Stage::Retention,
+            'R3' => Stage::Reactivation,
+            'R4', 'R6' => Stage::Development,
+            default => Stage::Unclear,
+        };
+    }
+
+    /**
+     * SPEC v1.9 п. 3: по какому правилу методологии (R1–R6) выведен этап; null — этап не определён (unclear),
+     * в т.ч. при противоречии baseline. Нужен, чтобы фраза этапа различала R4 и R6. rule_ids модели не подменяет.
+     */
+    public function methodologyRule(Facts $f, OperationSeed $op): ?string
+    {
         if ($this->baselineConflict($f, $op) !== null) {
-            return Stage::Unclear; // v1.1: противоречие данным → «Не разнесено»
+            return null; // v1.1: противоречие данным → «Не разнесено»
         }
 
         return match (true) {
-            $f->clientStatus === ClientStatus::New => Stage::Acquisition,                  // R1
-            $f->clientStatus === ClientStatus::ExistingLapsed => Stage::Reactivation,      // R3
-            in_array($f->purchaseKind, [PurchaseKind::ServiceRenewal, PurchaseKind::PlannedReplacement], true) => Stage::Retention, // R2
-            in_array($f->purchaseKind, [PurchaseKind::ExtraCoreProduct, PurchaseKind::ExtraComfort], true) => Stage::Development, // R4
-            $f->clientStatus === ClientStatus::ExistingActive && $f->purchaseKind === PurchaseKind::Other => Stage::Development, // R6
-            default => Stage::Unclear,
+            $f->clientStatus === ClientStatus::New => 'R1',
+            $f->clientStatus === ClientStatus::ExistingLapsed => 'R3',
+            in_array($f->purchaseKind, [PurchaseKind::ServiceRenewal, PurchaseKind::PlannedReplacement], true) => 'R2',
+            in_array($f->purchaseKind, [PurchaseKind::ExtraCoreProduct, PurchaseKind::ExtraComfort], true) => 'R4',
+            $f->clientStatus === ClientStatus::ExistingActive && $f->purchaseKind === PurchaseKind::Other => 'R6',
+            default => null,
         };
     }
 

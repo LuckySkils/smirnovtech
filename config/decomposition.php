@@ -13,6 +13,10 @@ return [
     // SPEC v1.8 п. 3: определения этапов под строками декомпозиции в простом режиме.
     'stage_definitions_path' => resource_path('methodology/stage-definitions.json'),
 
+    // SPEC v1.9 п. 2: в rule_ids ответа модели — только правила, по которым определяется этап по методологии.
+    // Остальные правила rulebook (R7–R9) — контекст: валидатор выкидывает их из rule_ids с записью в лог.
+    'classification_rule_ids' => ['R1', 'R2', 'R3', 'R4', 'R5', 'R6'],
+
     // Вид по умолчанию: task | methodology
     'default_view' => env('DECOMPOSITION_DEFAULT_VIEW', 'task'),
 

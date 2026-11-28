@@ -15,13 +15,23 @@ use Opis\JsonSchema\Validator;
 
 /**
  * Проверка сырого ответа модели (SPEC §4.2, шаги 1–2): JSON, схема, enum'ы, rule_ids, суммы в rationale.
- * Лишние rule_ids — не ошибка: выкидываются и пишутся в llm.log.
+ * Лишние rule_ids (нет в rulebook или не правило классификации R1–R6, SPEC v1.9) — не ошибка: выкидываются и пишутся в llm.log.
  */
 final class ResponseValidator
 {
     private ?object $schema = null;
 
-    public function __construct(private readonly ?string $schemaPath = null) {}
+    /** @param string[]|null $classificationRuleIds допустимые в rule_ids (SPEC v1.9 п. 2); null — из config */
+    public function __construct(
+        private readonly ?string $schemaPath = null,
+        private readonly ?array $classificationRuleIds = null,
+    ) {}
+
+    /** @return string[] правила, по которым определяется этап (R1–R6) — только они допустимы в rule_ids */
+    public function classificationRuleIds(): array
+    {
+        return $this->classificationRuleIds ?? (array) config('decomposition.classification_rule_ids', []);
+    }
 
     public function validate(string $raw, Rulebook $rulebook): ValidationResult
     {
@@ -91,18 +101,27 @@ final class ResponseValidator
             return ValidationResult::invalid($errors);
         }
 
+        // §4.2 п. 2 + SPEC v1.9 п. 2: неизвестные ID и правила-контекст (R7–R9) выкидываются, это не ошибка.
+        $allowed = $this->classificationRuleIds();
         $ruleIds = [];
-        $dropped = [];
+        $unknown = [];
+        $context = [];
         foreach (array_unique($a['rule_ids']) as $id) {
-            if ($rulebook->has($id)) {
-                $ruleIds[] = $id;
+            if (! $rulebook->has($id)) {
+                $unknown[] = $id;
+            } elseif (! in_array($id, $allowed, true)) {
+                $context[] = $id;
             } else {
-                $dropped[] = $id;
+                $ruleIds[] = $id;
             }
         }
-        if ($dropped !== []) {
-            LlmLog::channel()->warning('llm.unknown_rule_ids_dropped', ['dropped' => $dropped]);
+        if ($unknown !== []) {
+            LlmLog::channel()->warning('llm.unknown_rule_ids_dropped', ['dropped' => $unknown]);
         }
+        if ($context !== []) {
+            LlmLog::channel()->warning('llm.non_classification_rule_ids_dropped', ['dropped' => $context]);
+        }
+        $dropped = [...$unknown, ...$context];
 
         $unit = is_string($a['consumption_unit']) ? trim($a['consumption_unit']) : null;
 

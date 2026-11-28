@@ -225,4 +225,27 @@ class FlowJourneyTest extends TestCase
         }
         $this->post('/operations/op1/classify')->assertStatus(429);
     }
+
+    public function test_v19_methodology_reason_in_props_differs_for_r4_and_r6(): void
+    {
+        $this->post('/operations/op3/override', ['client_status' => 'existing_active', 'purchase_kind' => 'extra_core_product', 'comment' => 'докупка']);
+        $c = $this->op($this->props(), 'op3')['classification'];
+        $this->assertSame('development', $c['methodologyStage']);
+        $this->assertSame('Развитие: рост потребления действующего клиента — докупка в дополнение к имеющемуся', $c['methodologyReason']);
+
+        $this->post('/operations/op3/override', ['client_status' => 'existing_active', 'purchase_kind' => 'other', 'comment' => 'разовая услуга']);
+        $c = $this->op($this->props(), 'op3')['classification'];
+        $this->assertSame('development', $c['methodologyStage']);
+        $this->assertSame('Развитие: прочая покупка действующего клиента (по методу исключения)', $c['methodologyReason']);
+    }
+
+    public function test_v19_classified_other_gets_r6_reason_in_props(): void
+    {
+        $this->app->instance(LlmClient::class, new FakeLlmClient([FakeLlmClient::answer(['purchase_kind' => 'other', 'rule_ids' => ['R6']])]));
+        $this->post('/operations/op3/classify')->assertRedirect('/');
+
+        $c = $this->op($this->props(), 'op3')['classification'];
+        $this->assertSame('Развитие: прочая покупка действующего клиента (по методу исключения)', $c['methodologyReason']);
+        $this->assertSame(['R6'], $c['ruleIds']);
+    }
 }

@@ -221,7 +221,7 @@ class FlowController extends Controller
             methodologyStage: $this->policy->methodologyStage($facts, $op->seed),
             baselineConflict: $this->policy->baselineConflict($facts, $op->seed),
             summary: null,              // описание покупки от модели к ручным фактам не относится (SPEC v1.4)
-        ))->withReasons($reasons);
+        ))->withReasons($reasons, $this->policy->methodologyRule($facts, $op->seed));
 
         $this->state->save($op->with(
             status: OperationStatus::Overridden,

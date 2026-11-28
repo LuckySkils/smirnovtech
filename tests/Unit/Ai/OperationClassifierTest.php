@@ -52,7 +52,7 @@ class OperationClassifierTest extends TestCase
         $this->assertSame(Stage::Retention, $c->methodologyStage);
         $this->assertFalse($c->policyDiff());
         $this->assertNull($c->baselineConflict);
-        $this->assertSame(['R2', 'R9'], $c->ruleIds);
+        $this->assertSame(['R2'], $c->ruleIds);
         $this->assertSame(1, $result->trace['attempts']);
         $this->assertStringContainsString('<user_text>', $result->trace['prompt']);
         $this->assertSame(FakeLlmClient::answer(), $result->trace['response']);
@@ -359,5 +359,30 @@ class OperationClassifierTest extends TestCase
         $this->assertTrue($q->isOther('Другое'));
         $this->assertTrue($q->isOther('  другое '));
         $this->assertFalse($q->isOther('Другое оборудование'));
+    }
+
+    // --- SPEC v1.9 ---
+
+    public function test_v19_context_rule_ids_r7_r9_are_dropped(): void
+    {
+        $llm = new FakeLlmClient([FakeLlmClient::answer(['rule_ids' => ['R2', 'R7', 'R8', 'R9']])]);
+
+        $result = $this->classifier($llm)->classify($this->op('op1'), $this->baseline);
+
+        $this->assertSame(OperationStatus::Proposed, $result->status);
+        $this->assertSame(['R2'], $result->classification->ruleIds);
+    }
+
+    public function test_v19_methodology_reason_r4_vs_r6(): void
+    {
+        $r4 = $this->classifier(new FakeLlmClient([FakeLlmClient::answer(['purchase_kind' => 'extra_comfort', 'rule_ids' => ['R4']])]))
+            ->classify($this->op('op3'), $this->baseline)->classification;
+        $this->assertSame(Stage::Development, $r4->methodologyStage);
+        $this->assertSame('Развитие: рост потребления действующего клиента — докупка в дополнение к имеющемуся', $r4->methodologyReason);
+
+        $r6 = $this->classifier(new FakeLlmClient([FakeLlmClient::answer(['purchase_kind' => 'other', 'rule_ids' => ['R6']])]))
+            ->classify($this->op('op3'), $this->baseline)->classification;
+        $this->assertSame(Stage::Development, $r6->methodologyStage);
+        $this->assertSame('Развитие: прочая покупка действующего клиента (по методу исключения)', $r6->methodologyReason);
     }
 }

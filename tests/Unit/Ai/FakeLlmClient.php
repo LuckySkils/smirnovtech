@@ -48,7 +48,7 @@ final class FakeLlmClient implements LlmClient
             'consumption_unit' => null,
             'confidence' => 'high',
             'rationale' => 'Клиенты продлевают сервисный год по графику — это событие их карты.',
-            'rule_ids' => ['R2', 'R9'],
+            'rule_ids' => ['R2'],
             'questions' => [],
             'scope_violation' => null,
             'summary' => 'продление сервисного обслуживания',
@@ -88,6 +88,14 @@ final class FakeLlmClient implements LlmClient
             if (str_contains($all, 'износилось')) {
                 return self::answer(['purchase_kind' => 'planned_replacement', 'rule_ids' => ['R2'], 'summary' => 'замена изношенного оборудования',
                     'rationale' => 'Клиенты заменили изношенное оборудование тем же объёмом — это плановая замена.']);
+            }
+            if (str_contains($all, 'заменили старые')) {
+                return self::answer(['purchase_kind' => 'planned_replacement', 'rule_ids' => ['R2'], 'summary' => 'замена старых машин',
+                    'rationale' => 'Клиенты заменили старые машины новыми.']);
+            }
+            if (str_contains($all, 'сверх имеющихся')) {
+                return self::answer(['purchase_kind' => 'extra_core_product', 'consumption_unit' => 'машина клиента', 'rule_ids' => ['R4'], 'summary' => 'дополнительные машины',
+                    'rationale' => 'Клиенты купили машины в дополнение к тем, что у них уже есть.']);
             }
             if (str_contains($all, 'второй офис')) {
                 return self::answer(['purchase_kind' => 'extra_core_product', 'consumption_unit' => 'офис клиента', 'rule_ids' => ['R4'], 'summary' => 'оборудование для нового офиса',
