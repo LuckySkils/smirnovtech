@@ -148,7 +148,12 @@ final class OperationClassifier
             rationale: $rationale,
             ruleIds: $result->ruleIds,
             // SPEC v1.6 п. 4: вопрос задаёт код — один канонический, по недостающему факту.
-            questions: $this->questions->forFacts($result->facts, $result->questions),
+            questions: $this->questions->forFacts(
+                $result->facts,
+                $result->questions,
+                $this->policy->decidingUnknowns($result->facts, $seed),
+                $result->confidence === Confidence::Low,
+            ),
             scopeViolation: null,
             taskStage: $this->policy->taskStage($result->facts, $seed),
             methodologyStage: $this->policy->methodologyStage($result->facts, $seed),
@@ -180,15 +185,15 @@ final class OperationClassifier
         return $op->with(history: [...$op->history, new HistoryEntry(HistoryEntry::KIND_ANSWER, trim($text), $about, now()->toIso8601String())]);
     }
 
-    /** §4.2 п.5: есть вопросы, unknown в фактах или низкая уверенность → нужно уточнение. */
+    /**
+     * §4.2 п.5, уточнено в v1.7: нужно уточнение, только если задан вопрос. Вопрос задаётся по неизвестному факту,
+     * который меняет этап, или при низкой уверенности (CanonicalQuestions::forFacts). Неизвестный факт, не влияющий
+     * на этап, уточнения не требует. Низкая уверенность без вопроса (факт неизвестен, но этап от него не зависит) —
+     * тоже не повод блокировать: этап однозначен.
+     */
     public static function statusFor(Classification $c): OperationStatus
     {
-        $unclear = $c->questions !== []
-            || $c->facts->clientStatus === ClientStatus::Unknown
-            || $c->facts->purchaseKind === PurchaseKind::Unknown
-            || $c->confidence === Confidence::Low;
-
-        return $unclear ? OperationStatus::NeedsClarification : OperationStatus::Proposed;
+        return $c->questions !== [] ? OperationStatus::NeedsClarification : OperationStatus::Proposed;
     }
 
     /** @return array{prompt: string, response: string, attempts: int} */

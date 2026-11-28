@@ -28,18 +28,22 @@ final class CanonicalQuestions
     }
 
     /**
-     * Нужен ли вопрос и какой: purchase_kind = unknown → про покупку; иначе client_status = unknown → про клиента;
-     * модель спросила при известных фактах → про покупку. Иначе вопроса нет.
+     * Нужен ли вопрос и какой (SPEC v1.6 п. 4, v1.7):
+     * - спрашиваем только неизвестный факт, от которого меняется этап хотя бы в одном виде ($deciding из
+     *   StagePolicy::decidingUnknowns), сначала тип покупки;
+     * - оба факта известны, но модель спросила или уверенность низкая → вопрос про покупку;
+     * - иначе вопроса нет (например, «давно не покупали» → возврат при любом типе покупки).
      *
      * @param Question[] $modelQuestions
+     * @param QuestionAbout[] $deciding
      * @return Question[] не больше одного
      */
-    public function forFacts(Facts $facts, array $modelQuestions): array
+    public function forFacts(Facts $facts, array $modelQuestions, array $deciding, bool $lowConfidence = false): array
     {
+        $bothKnown = $facts->purchaseKind !== PurchaseKind::Unknown && $facts->clientStatus !== ClientStatus::Unknown;
         $about = match (true) {
-            $facts->purchaseKind === PurchaseKind::Unknown => QuestionAbout::PurchaseKind,
-            $facts->clientStatus === ClientStatus::Unknown => QuestionAbout::ClientStatus,
-            $modelQuestions !== [] => QuestionAbout::PurchaseKind,
+            $deciding !== [] => $deciding[0],
+            $bothKnown && ($modelQuestions !== [] || $lowConfidence) => QuestionAbout::PurchaseKind,
             default => null,
         };
 

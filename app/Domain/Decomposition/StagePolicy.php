@@ -38,6 +38,45 @@ final class StagePolicy
         };
     }
 
+    /**
+     * SPEC v1.7: какие неизвестные факты стоит спрашивать — только те, от значения которых меняется этап
+     * хотя бы в одном из видов. Перебираются правдоподобные значения факта (без противоречащих baseline:
+     * «новый клиент» / «первая покупка» для операций, которые не первые покупки). Порядок: сначала тип покупки.
+     *
+     * @return QuestionAbout[]
+     */
+    public function decidingUnknowns(Facts $f, OperationSeed $op): array
+    {
+        $out = [];
+        if ($f->purchaseKind === PurchaseKind::Unknown) {
+            $kinds = array_filter(PurchaseKind::cases(), fn (PurchaseKind $k) => $k !== PurchaseKind::Unknown
+                && ($op->isFirstPurchase || $k !== PurchaseKind::FirstPurchase));
+            if ($this->varies(array_map(fn ($k) => new Facts($f->clientStatus, $k, $f->consumptionUnit), $kinds), $op)) {
+                $out[] = QuestionAbout::PurchaseKind;
+            }
+        }
+        if ($f->clientStatus === ClientStatus::Unknown) {
+            $statuses = array_filter(ClientStatus::cases(), fn (ClientStatus $s) => $s !== ClientStatus::Unknown
+                && ($op->isFirstPurchase || $s !== ClientStatus::New));
+            if ($this->varies(array_map(fn ($s) => new Facts($s, $f->purchaseKind, $f->consumptionUnit), $statuses), $op)) {
+                $out[] = QuestionAbout::ClientStatus;
+            }
+        }
+
+        return $out;
+    }
+
+    /** @param Facts[] $variants */
+    private function varies(array $variants, OperationSeed $op): bool
+    {
+        $seen = [];
+        foreach ($variants as $v) {
+            $seen[$this->taskStage($v, $op)->value.'|'.$this->methodologyStage($v, $op)->value] = true;
+        }
+
+        return count($seen) > 1;
+    }
+
     /** Противоречие baseline: операция не входит в первые покупки, а факты говорят «новый клиент / первая покупка». */
     public function baselineConflict(Facts $f, OperationSeed $op): ?string
     {
