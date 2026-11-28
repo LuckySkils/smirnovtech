@@ -1,0 +1,40 @@
+{
+  "company": "оборудование B2B",
+  "period_months": 12,
+  "revenue": 18000000,
+  "profit": 4500000,
+  "leads": 600,
+  "new_clients": 120,
+  "first_purchase_revenue": 12000000,
+  "crm_development": { "count": 40, "revenue": 2000000 },
+  "target_profit": 6000000,
+  "operations": [
+    {
+      "id": "op1",
+      "title": "Операция 1",
+      "amount": 2000000,
+      "quantity": null,
+      "crm_marked_development": false,
+      "is_first_purchase": false,
+      "text": "У части клиентов заканчивается годовой период обслуживания оборудования. Мы связываемся с ними, и они продлевают обслуживание ещё на год. За последние 12 месяцев это принесло 2 млн рублей выручки."
+    },
+    {
+      "id": "op2",
+      "title": "Операция 2",
+      "amount": 1000000,
+      "quantity": 20,
+      "crm_marked_development": false,
+      "is_first_purchase": false,
+      "text": "Некоторые действующие клиенты расширили свой бизнес и купили у нас дополнительное оборудование для новых сотрудников. Таких покупок было 20, всего на 1 млн рублей."
+    },
+    {
+      "id": "op3",
+      "title": "Операция 3",
+      "amount": 1000000,
+      "quantity": null,
+      "crm_marked_development": false,
+      "is_first_purchase": false,
+      "text": "Ещё несколько старых клиентов повторно купили у нас оборудование на общую сумму 1 млн рублей."
+    }
+  ]
+}

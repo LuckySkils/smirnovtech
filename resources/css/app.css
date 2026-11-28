@@ -1,0 +1,104 @@
+@import 'tailwindcss';
+
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.{ts,tsx}';
+
+/*
+ * SPEC §5.0: тёмная тема — единственная. Семантические цвета (bg-canvas, text-muted, border-warn-line…),
+ * контраст текста к фону поверхностей — не ниже WCAG AA (4,5:1).
+ */
+@theme {
+    --font-sans: ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+        'Noto Color Emoji';
+
+    --color-canvas: #17191d; /* фон страницы: тёмно-серый, не чёрный */
+    --color-surface: #212429; /* секции, карточки */
+    --color-raised: #2a2e35; /* вложенные блоки, поля ввода, дорожка бара */
+    --color-line: #363b44; /* тонкие границы */
+    --color-line-strong: #4f5662; /* границы полей, акцентные линии */
+    --color-fg: #e7e9ec; /* основной текст */
+    --color-fg-soft: #c9cdd3; /* второстепенный текст */
+    --color-muted: #9ca3ad; /* подписи, пояснения */
+
+    --color-accent: #d6dae0; /* основная кнопка: светлая на тёмном */
+    --color-accent-hover: #f1f3f5;
+    --color-on-accent: #16181c;
+
+    --color-warn-bg: #3a2f12;
+    --color-warn-line: #8a6a1c;
+    --color-warn-fg: #f3d27a;
+
+    --color-danger-bg: #3d1d21;
+    --color-danger-line: #93393f;
+    --color-danger-fg: #f6b5b9;
+
+    --color-info-bg: #15293c;
+    --color-info-line: #2f5f86;
+    --color-info-fg: #a8d2f3;
+
+    --color-ok-bg: #163628;
+    --color-ok-fg: #8fdcb5;
+
+    --color-tooltip: #0f1114;
+}
+
+:root {
+    color-scheme: dark;
+}
+
+html,
+body {
+    background-color: var(--color-canvas);
+    color: var(--color-fg);
+}
+
+/*
+ * Ползунок сценария с фиксированной шириной бегунка (--thumb). Нативная ширина у браузеров разная,
+ * а отметка факта считается по той же формуле, что и центр бегунка:
+ * left = p × (100% − thumb) + thumb / 2, где p = (значение − min) / (max − min).
+ */
+.range-slider {
+    --thumb: 16px;
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: var(--thumb);
+    background: transparent;
+    cursor: pointer;
+}
+.range-slider:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+.range-slider::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--color-line-strong);
+}
+.range-slider::-moz-range-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--color-line-strong);
+}
+.range-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: var(--thumb);
+    height: var(--thumb);
+    margin-top: calc((4px - var(--thumb)) / 2);
+    border: none;
+    border-radius: 50%;
+    background: var(--color-accent);
+}
+.range-slider::-moz-range-thumb {
+    width: var(--thumb);
+    height: var(--thumb);
+    border: none;
+    border-radius: 50%;
+    background: var(--color-accent);
+}
+.range-slider:focus-visible {
+    outline: 2px solid var(--color-info-line);
+    outline-offset: 2px;
+}

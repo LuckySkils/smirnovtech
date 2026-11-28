@@ -1,0 +1,37 @@
+# Секреты: в образ не попадают, всё через переменные окружения
+.env
+.env.*
+!.env.example
+
+# Зависимости и сборка ставятся внутри образа
+node_modules
+vendor
+public/build
+public/hot
+
+# Рантайм-данные
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/pail
+bootstrap/cache/*.php
+*.log
+
+# Не нужно в образе (evals/ НЕ исключаем: evals:run работает в контейнере)
+.git
+.github
+.gitignore
+.gitattributes
+.editorconfig
+tests
+phpunit.xml
+.phpunit.cache
+.phpunit.result.cache
+.idea
+.vscode
+docs/task.md
+docs/blueprint.md
+Dockerfile
+docker-compose*.yml
+.dockerignore

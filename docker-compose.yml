@@ -1,0 +1,13 @@
+services:
+  app:
+    image: ghcr.io/luckyskils/smirnovtech:latest
+    env_file: .env
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    volumes:
+      # Сессии, кеш и файлы приложения переживают перезапуск и обновление образа
+      - storage:/app/storage
+
+volumes:
+  storage:
