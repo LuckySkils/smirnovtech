@@ -74,7 +74,7 @@ final class InsightsBuilder
             }
         }
         if ($missing !== []) {
-            $out[] = 'Без них нельзя оценить удержание: '.implode(', ', $missing);
+            $out[] = 'Не хватает данных, чтобы оценить удержание: '.implode(', ', $missing);
         }
 
         return $out;

@@ -85,6 +85,7 @@ export default function ScenarioSection({ props }: { props: FlowProps }) {
         });
     };
 
+    const SOURCE_REVENUE = new Set<ScenarioValueKey>(['new_revenue', 'retention_revenue', 'development_revenue']);
     const flagged = new Set(warnings.flatMap((w) => w.valueKeys));
     const labelOf = (k: ScenarioValueKey) => values.get(k)?.label ?? k;
     const inputCls = 'w-24 rounded-md border border-line-strong bg-raised px-2 py-1 text-right tabular-nums';
@@ -178,7 +179,11 @@ export default function ScenarioSection({ props }: { props: FlowProps }) {
                         {tableRows.map(({ key, indent, hint }) => {
                             const v = values.get(key);
                             if (!v) return null;
-                            const hot = flagged.has(key);
+                            // Выручка трёх источников подсвечивается по одному правилу — рост выше порога W1
+                            // (раньше развитие подсвечивалось по W3, а новые — нет). Остальные строки — по предупреждениям.
+                            const hot = SOURCE_REVENUE.has(key)
+                                ? v.deviationBp !== null && v.deviationBp > scenario.w1ThresholdBp
+                                : flagged.has(key);
                             return (
                                 <tr key={key} className={`border-b border-line ${hot ? 'bg-warn-bg' : ''}`}>
                                     <td className="py-1.5 pr-3" style={{ paddingLeft: `${indent * 1.25}rem` }}>
