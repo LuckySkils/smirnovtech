@@ -42,7 +42,7 @@ export default function Flow(raw: Partial<FlowProps>) {
 function FlowPage({ raw }: { raw: Partial<FlowProps> }) {
     const { data, mock } = pickProps(raw);
     const { isSimple } = useMode();
-    useSimpleTaskView(isSimple, data.view, mock !== null);
+    useSimpleModeView(isSimple, data.view, data.simpleModeView, mock !== null);
     // key: после пересчёта или смены вида форма сценария берёт свежий вход с сервера
     const scenarioKey = `${data.scenario.base}-${JSON.stringify(data.scenario.input)}-${mock ?? ''}`;
 
@@ -74,20 +74,21 @@ function FlowPage({ raw }: { raw: Partial<FlowProps> }) {
 }
 
 /**
- * SPEC §5.0 v1.4: в простом режиме вид всегда task. При переходе в простой режим (или загрузке в нём)
- * с видом methodology — один POST /view task. Повтор — только после нового перехода в простой режим, без петли.
+ * SPEC §5.0 v1.8 п. 4: простой режим целиком в виде simpleModeView из config (по умолчанию task).
+ * При переходе в простой режим (или загрузке в нём), если текущий вид другой, — один POST /view {view: simpleModeView}.
+ * Повтор — только после нового перехода в простой режим, без петли.
  */
-function useSimpleTaskView(isSimple: boolean, view: FlowProps['view'], isMock: boolean) {
+function useSimpleModeView(isSimple: boolean, view: FlowProps['view'], simpleModeView: FlowProps['simpleModeView'], isMock: boolean) {
     const sent = useRef(false);
     useEffect(() => {
         if (!isSimple) {
             sent.current = false;
             return;
         }
-        if (isMock || view !== 'methodology' || sent.current) return;
+        if (isMock || view === simpleModeView || sent.current) return;
         sent.current = true;
-        router.post('/view', { view: 'task' }, { preserveScroll: true });
-    }, [isSimple, view, isMock]);
+        router.post('/view', { view: simpleModeView }, { preserveScroll: true });
+    }, [isSimple, view, simpleModeView, isMock]);
 }
 
 /**
@@ -101,7 +102,7 @@ function SimpleSteps({ data, scenarioKey }: { data: FlowProps; scenarioKey: stri
     // Нажатие на текущий шаг ничего не сворачивает: он развёрнут всегда.
     const onToggle = (s: StepId) => () => s !== current && toggle(s);
 
-    const d = data.decomposition.task;
+    const d = data.decomposition[data.simpleModeView];
     const shareSummary = (['acquisition', 'retention', 'development', 'reactivation', 'unclear'] as const)
         .filter((s) => (d.shareBp[s] ?? 0) > 0)
         .map((s) => `${simpleStageName[s].toLowerCase()} ${percent(d.shareBp[s] ?? 0)}`)

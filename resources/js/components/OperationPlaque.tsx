@@ -16,7 +16,7 @@ function opNumber(op: Operation): string {
 }
 
 export default function OperationPlaque({ op, props }: { op: Operation; props: FlowProps }) {
-    const { labels, view } = props;
+    const { labels, view, simpleModeView } = props;
     const errors = props.errors ?? {};
     const { isSimple } = useMode();
     const { busy, post } = usePost();
@@ -24,8 +24,9 @@ export default function OperationPlaque({ op, props }: { op: Operation; props: F
 
     const c = op.classification;
     const facts = op.overrideFacts ?? c?.facts ?? null;
-    // Простой режим — всегда вид «Как у вас принято» (task), SPEC §5.0 v1.4.
-    const stage = c ? (isSimple || view === 'task' ? c.taskStage : c.methodologyStage) : null;
+    // Простой режим — вид simpleModeView из config (SPEC §5.0 v1.8 п. 4), dev — выбранный вид.
+    const shownView = isSimple ? simpleModeView : view;
+    const stage = c ? (shownView === 'task' ? c.taskStage : c.methodologyStage) : null;
     const done = op.status === 'confirmed' || op.status === 'overridden';
 
     const clear = () => {
@@ -84,7 +85,7 @@ export default function OperationPlaque({ op, props }: { op: Operation; props: F
             {open && (
                 <div className="border-t border-line px-3 pt-1 pb-3">
                     {isSimple ? (
-                        <SimpleDetails op={op} labels={labels} busy={busy} post={post} />
+                        <SimpleDetails op={op} labels={labels} view={simpleModeView} busy={busy} post={post} />
                     ) : (
                         <OperationCard op={op} labels={labels} errors={errors} embedded />
                     )}
@@ -95,10 +96,10 @@ export default function OperationPlaque({ op, props }: { op: Operation; props: F
 }
 
 /** Простой режим: текст описания, фраза кода про этап + что купили (SPEC v1.6 п. 3) и [Подтвердить]. Пояснение модели — только в dev. */
-function SimpleDetails({ op, labels, busy, post }: { op: Operation; labels: Labels; busy: boolean; post: (url: string) => void }) {
+function SimpleDetails({ op, labels, view, busy, post }: { op: Operation; labels: Labels; view: FlowProps['simpleModeView']; busy: boolean; post: (url: string) => void }) {
     const c = op.classification;
     const what = mechanic(op, labels);
-    const reason = c ? (c.taskReason ?? simpleStageName[c.taskStage]) : null;
+    const reason = c ? (view === 'task' ? (c.taskReason ?? simpleStageName[c.taskStage]) : (c.methodologyReason ?? simpleStageName[c.methodologyStage])) : null;
     const why = reason ? `${reason}${what ? ` · ${what}` : ''}` : null;
     const base = `/operations/${op.seed.id}`;
 

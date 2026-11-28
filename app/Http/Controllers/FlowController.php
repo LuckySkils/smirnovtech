@@ -95,6 +95,10 @@ class FlowController extends Controller
             'chat' => $this->state->chat(),
             'slotsFree' => $this->state->slotsFree(),
             'view' => $view->value,
+            // SPEC v1.8 п. 4: вид простого режима из config, невалидное значение -> task.
+            'simpleModeView' => self::simpleModeView()->value,
+            // SPEC v1.8 п. 3: определения этапов для простого режима.
+            'stageDefinitions' => self::stageDefinitions(),
             'decomposition' => ['task' => $task->toArray(), 'methodology' => $methodology->toArray()],
             'insights' => [
                 'task' => $this->insights->build($task, $methodology, Policy::Task, $ops, $diff, $thresholds)->toArray(),
@@ -300,6 +304,25 @@ class FlowController extends Controller
     private function back(): RedirectResponse
     {
         return redirect()->route('flow');
+    }
+
+    private static function simpleModeView(): Policy
+    {
+        $value = config('decomposition.simple_mode_view');
+
+        return is_string($value) ? (Policy::tryFrom(trim($value)) ?? Policy::Task) : Policy::Task;
+    }
+
+    /** @return array<string, string> acquisition, retention, development, reactivation */
+    private static function stageDefinitions(): array
+    {
+        $data = json_decode((string) file_get_contents(config('decomposition.stage_definitions_path')), true, flags: JSON_THROW_ON_ERROR);
+        $out = [];
+        foreach ([Stage::Acquisition, Stage::Retention, Stage::Development, Stage::Reactivation] as $stage) {
+            $out[$stage->value] = (string) ($data[$stage->value] ?? '');
+        }
+
+        return $out;
     }
 
     /** @param \BackedEnum[] $cases */

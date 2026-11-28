@@ -1,5 +1,5 @@
 // Тексты и форматирование простого режима (SPEC §5.0 v1.3): без кодов, без opN, человеческим языком.
-import type { FlowProps, Operation, ScenarioValue, ScenarioValueKey, Stage, Warning } from '../types';
+import type { Decomposition, DefinedStage, FlowProps, Operation, ScenarioValue, ScenarioValueKey, Stage, Warning } from '../types';
 import { count, money, percent, signedPercent } from './format';
 
 /** Названия этапов в простом режиме. */
@@ -11,14 +11,14 @@ export const simpleStageName: Record<Stage, string> = {
     unclear: 'Не разобрано',
 };
 
-/** Этап в середине фразы: «это развитие, а не удержание». */
-const stageInPhrase: Record<Stage, string> = {
-    acquisition: 'новые продажи',
-    retention: 'удержание',
-    development: 'развитие',
-    reactivation: 'возврат',
-    unclear: 'не разобрано',
-};
+/**
+ * SPEC v1.8 п. 3: этапы, которые простой режим показывает строками и определениями.
+ * Новые / Удержание / Развитие — всегда; Возврат — только если в показанном виде его выручка больше 0.
+ */
+export function simpleShownStages(d: Decomposition): DefinedStage[] {
+    const reactivation = d.rows.find((r) => r.stage === 'reactivation')?.revenue ?? 0;
+    return reactivation > 0 ? ['acquisition', 'retention', 'development', 'reactivation'] : ['acquisition', 'retention', 'development'];
+}
 
 /** 18 000 000 → «18 млн», 4 500 000 → «4,5 млн», 100 000 → «100 тыс.». */
 export function short(rub: number): string {
@@ -35,24 +35,6 @@ export function plural(n: number, forms: [string, string, string]): string {
     return forms[2];
 }
 
-/** Этап в предложном падеже: «1 млн в удержании». */
-const stageIn: Record<Stage, string> = {
-    acquisition: 'привлечении',
-    retention: 'удержании',
-    development: 'развитии',
-    reactivation: 'возврате',
-    unclear: 'неразобранном',
-};
-
-/** SPEC v1.5: что делать с операцией, если по методологии она в другом этапе. */
-const methodologyAction: Record<Stage, string> = {
-    development: 'отмечайте их в CRM как развитие',
-    reactivation: 'заводите этих клиентов в воронку возврата',
-    unclear: 'уточните, что это за покупки',
-    retention: 'отмечайте их в CRM как удержание',
-    acquisition: 'заводите этих клиентов как новых',
-};
-
 /** SPEC v1.4: механика человеческим языком — summary модели или подпись purchase_kind (unknown не показываем). */
 export function mechanic(op: Operation, labels: FlowProps['labels']): string | null {
     const c = op.classification;
@@ -60,25 +42,6 @@ export function mechanic(op: Operation, labels: FlowProps['labels']): string | n
     const facts = op.overrideFacts ?? c?.facts ?? null;
     if (!facts || facts.purchaseKind === 'unknown') return null;
     return labels.purchaseKind[facts.purchaseKind];
-}
-
-const upperFirst = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-
-/**
- * «Что сделать дальше», часть (а): по строке на подтверждённую операцию, у которой этап по методологии другой.
- * SPEC v1.5: «Докупки для новых сотрудников (1 млн) сейчас в удержании. По методологии это развитие — отмечайте их в CRM как развитие».
- */
-export function stageActions(props: FlowProps): string[] {
-    const lines: string[] = [];
-    for (const op of props.operations) {
-        const c = op.classification;
-        if (!c || (op.status !== 'confirmed' && op.status !== 'overridden') || c.taskStage === c.methodologyStage) continue;
-        const what = upperFirst(mechanic(op, props.labels) ?? 'покупки');
-        const m = c.methodologyStage;
-        const verdict = m === 'unclear' ? 'По методологии этап неясен' : `По методологии это ${stageInPhrase[m]}`;
-        lines.push(`${what} (${short(op.seed.amount)}) сейчас в ${stageIn[c.taskStage]}. ${verdict} — ${methodologyAction[m]}`);
-    }
-    return lines;
 }
 
 /**
@@ -99,33 +62,6 @@ export function largestRemainderPercents(weights: number[]): number[] {
         left -= 1;
     }
     return floors;
-}
-
-/**
- * SPEC v1.7 «Что посчитать дальше»: 2–3 пункта человеческим языком, по правилу задания (task).
- * Строки по операциям — в «Что сделать дальше» (stageActions). Пусто — блок не показывается.
- */
-export function toComputeNext(props: FlowProps): string[] {
-    const d = props.decomposition.task;
-    const row = (s: Stage) => d.rows.find((r) => r.stage === s);
-    const toCompute = (s: Stage, key: string) => row(s)?.metrics.some((m) => m.key === key && m.status === 'to_compute') ?? false;
-    const items: string[] = [];
-
-    if (d.unallocated > 0 || (row('unclear')?.revenue ?? 0) > 0) {
-        items.push('Разобрать оставшиеся операции — пока они не попали ни в один этап');
-    }
-    const ret = row('retention');
-    if (ret && ret.revenue > 0 && ret.metrics.some((m) => m.status === 'to_compute')) {
-        items.push('Удержание: посчитать число продлений, сколько клиентов было на начало года и сколько ушло');
-    }
-    if ((row('development')?.revenue ?? 0) > 0) {
-        items.push('Развитие: узнать, сколько сотрудников у клиентов и у скольких уже есть оборудование — столько ещё можно продать');
-    }
-    if (toCompute('acquisition', 'sql_conversion')) {
-        items.push('Новые: посчитать, сколько лидов доходят до реальной сделки');
-    }
-
-    return items.slice(0, 3);
 }
 
 /** Названия величин сценария внутри фразы. */

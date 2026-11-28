@@ -10,9 +10,15 @@ return [
     'schema_path' => resource_path('methodology/response.schema.json'),
     'prompt_path' => resource_path('methodology/prompt.md'),
     'stage_reasons_path' => resource_path('methodology/stage-reasons.json'),
+    // SPEC v1.8 п. 3: определения этапов под строками декомпозиции в простом режиме.
+    'stage_definitions_path' => resource_path('methodology/stage-definitions.json'),
 
     // Вид по умолчанию: task | methodology
     'default_view' => env('DECOMPOSITION_DEFAULT_VIEW', 'task'),
+
+    // SPEC v1.8 п. 4: вид простого режима целиком (декомпозиция, свёрнутый шаг, сценарий): task | methodology.
+    // Невалидное значение -> task.
+    'simple_mode_view' => env('DECOMPOSITION_SIMPLE_MODE_VIEW', 'task'),
 
     'thresholds' => [
         // W1: любая величина сценария отклонилась от факта больше чем на столько
