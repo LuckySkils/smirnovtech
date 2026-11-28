@@ -159,7 +159,7 @@ final class OperationClassifier
             methodologyStage: $this->policy->methodologyStage($result->facts, $seed),
             baselineConflict: $this->policy->baselineConflict($result->facts, $seed),
             summary: $result->summary,
-        ))->withReasons($this->reasons);
+        ))->withReasons($this->reasons, $this->policy->methodologyRule($result->facts, $seed));
 
         return $op->with(
             status: self::statusFor($classification),

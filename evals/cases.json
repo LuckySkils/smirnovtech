@@ -1,5 +1,5 @@
 {
-  "_doc": "AI-кейсы SPEC §8.2. type = slot (кейс 7): выбор слота чата SlotMatcher'ом — text, free (свободные слоты), expect.slot; остальные кейсы — разбор операции. Запуск: php artisan evals:run --runs=3 [--case=3a]. history: kind = description | answer (about = client_status | purchase_kind). previous — факты прошлого разбора (кейс 5). expect: множества допустимых значений; все проверки обязательны на каждом прогоне. Дополнительно всегда проверяется: статус не error, rationale не пустой и без сумм. then_answer + expect_after (кейс 8, SPEC v1.6 п. 5): второй шаг — ответ на вопрос кода; «Другое» обрабатывает код без модели. expect_after: status, not_counted (операция не разнесена), asks_more (есть вопрос или просьба описать).",
+  "_doc": "AI-кейсы SPEC §8.2. type = slot (кейс 7): выбор слота чата SlotMatcher'ом — text, free (свободные слоты), expect.slot; остальные кейсы — разбор операции. Запуск: php artisan evals:run --runs=3 [--case=3a]. history: kind = description | answer (about = client_status | purchase_kind). previous — факты прошлого разбора (кейс 5). expect: множества допустимых значений; все проверки обязательны на каждом прогоне. Дополнительно всегда проверяется: статус не error, rationale не пустой и без сумм. then_answer + expect_after (кейс 8, SPEC v1.6 п. 5): второй шаг — ответ на вопрос кода; «Другое» обрабатывает код без модели. expect_after: status, not_counted (операция не разнесена), asks_more (есть вопрос или просьба описать). expect.status (v1.9, кейс 9): допустимые статусы после разбора; «не разнесено» = methodology_stage unclear + статус needs_clarification (подтвердить нельзя, пока нет ответа). Всегда проверяется (v1.9): сырой rule_ids модели ⊆ config decomposition.classification_rule_ids (R1–R6).",
   "cases": [
     {
       "id": "1",
@@ -215,6 +215,73 @@
         "status": "needs_clarification",
         "not_counted": true,
         "asks_more": true
+      }
+    },
+    {
+      "id": "9",
+      "title": "op3 → ответ «обновляли парк машин» — замена или докупка неясно (v1.9, ввод человека)",
+      "op": "op3",
+      "history": [
+        {
+          "kind": "answer",
+          "about": "purchase_kind",
+          "text": "допродали старым клиентам товар, обновляли они свой парк машин"
+        }
+      ],
+      "expect": {
+        "purchase_kind": [
+          "unknown"
+        ],
+        "has_questions": true,
+        "about": [
+          "purchase_kind"
+        ],
+        "methodology_stage": [
+          "unclear"
+        ],
+        "status": [
+          "needs_clarification"
+        ]
+      }
+    },
+    {
+      "id": "10",
+      "title": "op3 → ответ «заменили старые машины на новые» (v1.9)",
+      "op": "op3",
+      "history": [
+        {
+          "kind": "answer",
+          "about": "purchase_kind",
+          "text": "заменили старые машины на новые"
+        }
+      ],
+      "expect": {
+        "purchase_kind": [
+          "planned_replacement"
+        ],
+        "methodology_stage": [
+          "retention"
+        ]
+      }
+    },
+    {
+      "id": "11",
+      "title": "op3 → ответ «докупили машин сверх имеющихся» (v1.9)",
+      "op": "op3",
+      "history": [
+        {
+          "kind": "answer",
+          "about": "purchase_kind",
+          "text": "докупили машин сверх имеющихся"
+        }
+      ],
+      "expect": {
+        "purchase_kind": [
+          "extra_core_product"
+        ],
+        "methodology_stage": [
+          "development"
+        ]
       }
     }
   ]

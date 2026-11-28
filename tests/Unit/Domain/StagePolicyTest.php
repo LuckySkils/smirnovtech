@@ -8,6 +8,7 @@ use App\Domain\Decomposition\OperationSeed;
 use App\Domain\Decomposition\PurchaseKind as K;
 use App\Domain\Decomposition\Stage;
 use App\Domain\Decomposition\StagePolicy;
+use App\Domain\Decomposition\StageReasons;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -103,5 +104,37 @@ class StagePolicyTest extends TestCase
         $p = new StagePolicy;
         $this->assertNull($p->baselineConflict(new Facts(C::ExistingActive, K::ServiceRenewal), $this->baseline()->operation('op1')));
         $this->assertNull($p->baselineConflict(new Facts(C::New, K::FirstPurchase), $this->seed(firstPurchase: true)));
+    }
+
+    // --- SPEC v1.9 п. 3: правило, по которому выведен этап по методологии ---
+
+    public static function methodologyRuleCases(): array
+    {
+        return [
+            'R1' => [C::New, K::FirstPurchase, true, 'R1'],
+            'R2 renewal' => [C::ExistingActive, K::ServiceRenewal, false, 'R2'],
+            'R2 replacement' => [C::ExistingActive, K::PlannedReplacement, false, 'R2'],
+            'R3' => [C::ExistingLapsed, K::Other, false, 'R3'],
+            'R4 extra_core_product' => [C::ExistingActive, K::ExtraCoreProduct, false, 'R4'],
+            'R4 extra_comfort' => [C::ExistingActive, K::ExtraComfort, false, 'R4'],
+            'R6 active + other' => [C::ExistingActive, K::Other, false, 'R6'],
+            'unclear' => [C::ExistingActive, K::Unknown, false, null],
+            'baseline_conflict' => [C::New, K::ExtraCoreProduct, false, null],
+        ];
+    }
+
+    #[DataProvider('methodologyRuleCases')]
+    public function test_v19_methodology_rule(C $c, K $k, bool $firstPurchase, ?string $expected): void
+    {
+        $this->assertSame($expected, (new StagePolicy)->methodologyRule(new Facts($c, $k), $this->seed($firstPurchase)));
+    }
+
+    public function test_v19_stage_reason_differs_for_r4_and_r6(): void
+    {
+        $r = new StageReasons;
+        $this->assertSame('Развитие: рост потребления действующего клиента — докупка в дополнение к имеющемуся', $r->methodology(Stage::Development, false, 'R4'));
+        $this->assertSame('Развитие: прочая покупка действующего клиента (по методу исключения)', $r->methodology(Stage::Development, false, 'R6'));
+        $this->assertSame('Развитие: рост потребления действующего клиента — докупка в дополнение к имеющемуся', $r->methodology(Stage::Development));
+        $this->assertSame('Удержание: событие по графику — продление или плановая замена', $r->methodology(Stage::Retention, false, 'R2'));
     }
 }

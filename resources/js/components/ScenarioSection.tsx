@@ -4,11 +4,11 @@ import { formatValue, money, parseInput, percent, signedPercent, toInput } from 
 import { usePost } from '../lib/usePost';
 import type { FlowProps, ScenarioValue, ScenarioValueKey, Stage } from '../types';
 import { useMode } from '../lib/mode';
+import { largestRemainderPercents } from '../lib/simple';
 import { useViewLabel } from './DecompositionSection';
 import { Button, FieldError, Section, Spinner } from './ui';
 
 const sourceStages: Stage[] = ['acquisition', 'retention', 'development'];
-const sourceNames = ['Новые', 'Удерж.', 'Разв.'];
 
 // Строки таблицы расчёта: ключ и отступ (вложенность как в SPEC §5.5).
 const tableRows: { key: ScenarioValueKey; indent: number; hint?: string }[] = [
@@ -32,37 +32,34 @@ export default function ScenarioSection({ props }: { props: FlowProps }) {
     const values = new Map(result.values.map((v) => [v.key, v]));
     const factOf = (k: ScenarioValueKey) => values.get(k)?.fact ?? null;
 
-    // Фактические доли источников — веса по умолчанию (выручки этапов выбранного вида).
+    // SPEC v1.9 п. 4: доли как в простом режиме — вводятся удержание и развитие целыми %, новые = остаток.
+    // По умолчанию — доли факта выбранного вида, округлённые методом наибольшего остатка (сумма 100).
     const baseRows = props.decomposition[base].rows;
-    const sourceRevenue = sourceStages.map((s) => baseRows.find((r) => r.stage === s)?.revenue ?? 0);
-    const sourceTotal = sourceRevenue.reduce((a, x) => a + x, 0) || 1;
-    const factShares = sourceRevenue.map((r) => (r * 100) / sourceTotal);
-    const shownShares = input.sharesBp ? input.sharesBp.map((bp) => bp / 100) : factShares;
+    const factShares = largestRemainderPercents(sourceStages.map((s) => baseRows.find((r) => r.stage === s)?.revenue ?? 0));
+    const startShares = input.sharesBp ? input.sharesBp.map((bp) => Math.round(bp / 100)) : factShares;
 
     const [form, setForm] = useState({
         target: toInput(input.targetProfit / 1_000_000),
-        shares: shownShares.map((s) => toInput(s, 1)),
+        retention: String(startShares[1]),
+        development: String(startShares[2]),
         conversion: toInput(input.conversionBp / 100),
         avgNew: toInput(input.avgNew / 1000),
         avgDev: toInput(input.avgDev / 1000),
     });
-    const [customShares, setCustomShares] = useState(input.sharesBp !== null);
     const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
     const errors = { ...serverErrors, ...clientErrors };
 
-    const setShare = (i: number, v: string) => {
-        setCustomShares(true);
-        setForm({ ...form, shares: form.shares.map((s, j) => (j === i ? v : s)) });
-    };
+    const isShare = (v: string) => /^\d{1,3}$/.test(v.trim());
+    const retention = Number(form.retention.trim());
+    const development = Number(form.development.trim());
+    const sharesValid = isShare(form.retention) && isShare(form.development) && retention + development <= 100;
+    const newShare = sharesValid ? 100 - retention - development : null;
+    const atFact = sharesValid && retention === factShares[1] && development === factShares[2];
 
-    const resetShares = () => {
-        setCustomShares(false);
-        setForm({ ...form, shares: factShares.map((s) => toInput(s, 1)) });
-    };
+    const resetShares = () => setForm({ ...form, retention: String(factShares[1]), development: String(factShares[2]) });
 
     const submit = () => {
         const target = parseInput(form.target);
-        const shares = form.shares.map(parseInput);
         const conversion = parseInput(form.conversion);
         const avgNew = parseInput(form.avgNew);
         const avgDev = parseInput(form.avgDev);
@@ -70,10 +67,8 @@ export default function ScenarioSection({ props }: { props: FlowProps }) {
         const e: Record<string, string> = {};
         const positive = (n: number) => Number.isFinite(n) && n > 0;
         if (!positive(target)) e.target_profit = 'Введите прибыль больше нуля';
-        if (customShares) {
-            if (shares.some((s) => !Number.isFinite(s) || s < 0)) e.shares = 'Доли — неотрицательные числа';
-            else if (Math.abs(shares.reduce((a, x) => a + x, 0) - 100) > 0.01) e.shares = 'Сумма пропорций должна быть 100%';
-        }
+        if (!isShare(form.retention) || !isShare(form.development)) e.shares = 'Доли — целые проценты от 0 до 100';
+        else if (retention + development > 100) e.shares = 'Удержание и развитие вместе — не больше 100%';
         if (!positive(conversion) || conversion > 100) e.conversion = 'Конверсия — от 0 до 100%';
         if (!positive(avgNew)) e.avg_new = 'Введите чек больше нуля';
         if (!positive(avgDev)) e.avg_dev = 'Введите чек больше нуля';
@@ -82,7 +77,8 @@ export default function ScenarioSection({ props }: { props: FlowProps }) {
 
         post('/scenario', {
             target_profit: Math.round(target * 1_000_000),
-            shares: customShares ? shares : null,
+            // Как в простом режиме: [новые, удержание, развитие] целыми процентами, новые — остаток.
+            shares: [100 - retention - development, retention, development],
             conversion,
             avg_new: Math.round(avgNew * 1000),
             avg_dev: Math.round(avgDev * 1000),
@@ -117,21 +113,35 @@ export default function ScenarioSection({ props }: { props: FlowProps }) {
                         <InputRow
                             label="Пропорции источников"
                             error={errors.shares}
-                            fact={factShares.map((s) => `${toInput(s, 0)}%`).join(' / ')}
+                            fact={factShares.map((s) => `${s}%`).join(' / ')}
                         >
                             <div className="flex flex-wrap items-center gap-2">
-                                {sourceNames.map((n, i) => (
-                                    <label key={n} className="flex items-center gap-1">
-                                        {n}
-                                        <input className="w-16 rounded-md border border-line-strong bg-raised px-2 py-1 text-right tabular-nums" inputMode="decimal" value={form.shares[i]} onChange={(e) => setShare(i, e.target.value)} />%
+                                {(
+                                    [
+                                        ['retention', 'Удерж.'],
+                                        ['development', 'Разв.'],
+                                    ] as const
+                                ).map(([key, name]) => (
+                                    <label key={key} className="flex items-center gap-1">
+                                        {name}
+                                        <input
+                                            className="w-16 rounded-md border border-line-strong bg-raised px-2 py-1 text-right tabular-nums"
+                                            inputMode="numeric"
+                                            value={form[key]}
+                                            onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+                                        />
+                                        %
                                     </label>
                                 ))}
-                                {customShares ? (
+                                <span className="tabular-nums">
+                                    Новые — остаток: <b>{newShare === null ? '—' : `${newShare}%`}</b>
+                                </span>
+                                {atFact ? (
+                                    <span className="text-xs text-muted">по умолчанию — доли выбранного вида</span>
+                                ) : (
                                     <Button variant="ghost" onClick={resetShares}>
                                         сбросить к факту
                                     </Button>
-                                ) : (
-                                    <span className="text-xs text-muted">по умолчанию — доли выбранного вида</span>
                                 )}
                             </div>
                         </InputRow>

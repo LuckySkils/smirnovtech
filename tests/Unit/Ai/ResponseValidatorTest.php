@@ -157,4 +157,22 @@ class ResponseValidatorTest extends TestCase
         $this->assertSame(['юнит потребления'], $b->find('Юнит потребления — сотрудник.'));
         $this->assertSame([], $b->find('Покупку отметили в CRM, по методологии это другое. R10 и R22 не в счёт.'));
     }
+
+    public function test_v19_context_rules_are_dropped_from_rule_ids(): void
+    {
+        $r = $this->validate(FakeLlmClient::answer(['rule_ids' => ['R6', 'R8', 'R9', 'R7', 'R42']]));
+
+        $this->assertTrue($r->ok);
+        $this->assertSame(['R6'], $r->ruleIds);
+        $this->assertSame(['R42', 'R8', 'R9', 'R7'], $r->droppedRuleIds);
+    }
+
+    public function test_v19_allowed_rule_ids_come_from_config(): void
+    {
+        $this->assertSame(['R1', 'R2', 'R3', 'R4', 'R5', 'R6'], (new ResponseValidator)->classificationRuleIds());
+
+        $r = (new ResponseValidator(null, ['R2']))->validate(FakeLlmClient::answer(['rule_ids' => ['R2', 'R4']]), Rulebook::fromFile());
+        $this->assertSame(['R2'], $r->ruleIds);
+        $this->assertSame(['R4'], $r->droppedRuleIds);
+    }
 }

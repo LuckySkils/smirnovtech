@@ -29,9 +29,17 @@ final class StageReasons
         return $this->pick('task', $stage, $baselineConflict);
     }
 
-    /** «Развитие: рост потребления действующего клиента — докупка в дополнение к имеющемуся». */
-    public function methodology(Stage $stage, bool $baselineConflict = false): string
+    /**
+     * «Развитие: рост потребления действующего клиента — докупка в дополнение к имеющемуся».
+     * $rule — правило, по которому выведен этап (StagePolicy::methodologyRule); есть шаблон по правилу — он важнее.
+     */
+    public function methodology(Stage $stage, bool $baselineConflict = false, ?string $rule = null): string
     {
+        // SPEC v1.9 п. 3: шаблон по правилу (R4 «докупка» и R6 «метод исключения» — разные фразы одного этапа).
+        if (! $baselineConflict && $rule !== null && isset($this->templates['methodology_by_rule'][$rule])) {
+            return $this->templates['methodology_by_rule'][$rule];
+        }
+
         return $this->pick('methodology', $stage, $baselineConflict);
     }
 

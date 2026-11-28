@@ -233,6 +233,16 @@ class RunEvals extends Command
             }
         }
 
+        // SPEC v1.9 п. 2: в каждом прогоне с фактами сырой ответ модели (до фильтра валидатора) ссылается
+        // только на правила классификации R1–R6.
+        if ($c !== null && $after->scopeMessage === null && $after->status !== OperationStatus::Error && is_array($raw)) {
+            $allowed = (array) config('decomposition.classification_rule_ids', []);
+            $extra = array_values(array_diff(array_map('strval', (array) ($raw['rule_ids'] ?? [])), $allowed));
+            if ($extra !== []) {
+                $f[] = 'rule_ids вне {'.implode(', ', $allowed).'}: '.implode(', ', $extra);
+            }
+        }
+
         $in = function (string $key, ?string $actual) use ($expect, &$f) {
             if (isset($expect[$key]) && ! in_array($actual, $expect[$key], true)) {
                 $f[] = "{$key}: ".($actual ?? 'null').' ∉ {'.implode(', ', $expect[$key]).'}';
@@ -242,6 +252,7 @@ class RunEvals extends Command
         $in('purchase_kind', $facts?->purchaseKind->value);
         $in('methodology_stage', $c?->methodologyStage->value);
         $in('task_stage', $c?->taskStage->value);
+        $in('status', $after->status->value);
 
         if (isset($expect['methodology_not']) && in_array($c?->methodologyStage->value, $expect['methodology_not'], true)) {
             $f[] = 'methodology_stage = '.$c->methodologyStage->value.' (запрещено)';
@@ -303,7 +314,8 @@ class RunEvals extends Command
             'Проверки — кодом (`app/Console/Commands/RunEvals.php`). `rationale` проверяется только на непустоту и отсутствие сумм, по смыслу его читает человек. '
                 .'`summary` (SPEC v1.4) — в каждом прогоне с фактами (кроме scope_violation и выбора слота): непустая, ≤ 80 символов, без цифр. '
                 .'SPEC v1.6: в `rationale` и `summary` нет запрещённых терминов (`resources/methodology/banned-terms.json`); вопрос — канонический, от кода; '
-                .'кейс 8 — первый шаг реальной моделью, ответ «Другое» обрабатывает код без модели.',
+                .'кейс 8 — первый шаг реальной моделью, ответ «Другое» обрабатывает код без модели. '
+                .'SPEC v1.9: в каждом прогоне с фактами сырой `rule_ids` модели (до фильтра) ⊆ {R1…R6}.',
             '',
             '| Кейс | Ожидание | Что получили | Прошло |',
             '|---|---|---|---|',
@@ -371,6 +383,10 @@ class RunEvals extends Command
                 .($c->facts->consumptionUnit ? ' · юнит: '.$this->cell($c->facts->consumptionUnit) : '')
                 .($op->scopeMessage === null ? ' · summary: '.($c->summary === null ? 'null' : '«'.$this->cell($c->summary).'»') : '');
             $parts[] = 'task: '.$c->taskStage->value.', methodology: '.$c->methodologyStage->value.($c->policyDiff() ? ' (policy_diff)' : '');
+            if ($op->scopeMessage === null) {
+                $raw = json_decode((string) ($op->trace['response'] ?? ''), true);
+                $parts[] = 'rule_ids модели: ['.implode(', ', array_map('strval', (array) (is_array($raw) ? ($raw['rule_ids'] ?? []) : []))).']';
+            }
             $parts[] = $c->questions === []
                 ? 'вопросов нет'
                 : 'вопросы: '.implode(' / ', array_map(fn ($q) => $q->about->value.' «'.$this->cell($q->text).'»', $c->questions));

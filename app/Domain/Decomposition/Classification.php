@@ -9,7 +9,7 @@ namespace App\Domain\Decomposition;
 final readonly class Classification
 {
     /**
-     * @param string[] $ruleIds уже отфильтрованы по rulebook
+     * @param string[] $ruleIds уже отфильтрованы по rulebook и R1–R6 (SPEC v1.9)
      * @param Question[] $questions
      */
     public function __construct(
@@ -27,8 +27,11 @@ final readonly class Classification
         public ?string $methodologyReason = null,  // SPEC v1.6: то же по методологии
     ) {}
 
-    /** Копия с фразами про этапы по шаблонам (SPEC v1.6 п. 3). */
-    public function withReasons(StageReasons $reasons): self
+    /**
+     * Копия с фразами про этапы по шаблонам (SPEC v1.6 п. 3).
+     * $methodologyRule — StagePolicy::methodologyRule (SPEC v1.9 п. 3: фраза R6 отличается от R4).
+     */
+    public function withReasons(StageReasons $reasons, ?string $methodologyRule = null): self
     {
         $conflict = $this->baselineConflict !== null;
 
@@ -36,7 +39,7 @@ final readonly class Classification
             $this->facts, $this->confidence, $this->rationale, $this->ruleIds, $this->questions, $this->scopeViolation,
             $this->taskStage, $this->methodologyStage, $this->baselineConflict, $this->summary,
             $reasons->task($this->taskStage, $conflict),
-            $reasons->methodology($this->methodologyStage, $conflict),
+            $reasons->methodology($this->methodologyStage, $conflict, $methodologyRule),
         );
     }
 

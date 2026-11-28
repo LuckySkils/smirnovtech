@@ -11,9 +11,9 @@ use App\Domain\Decomposition\ScopeViolation;
 final readonly class ValidationResult
 {
     /**
-     * @param string[] $ruleIds отфильтрованы по rulebook
+     * @param string[] $ruleIds отфильтрованы по rulebook и по правилам классификации R1–R6 (SPEC v1.9)
      * @param Question[] $questions
-     * @param string[] $droppedRuleIds выкинуты: нет в rulebook
+     * @param string[] $droppedRuleIds выкинуты: нет в rulebook или правило-контекст (R7–R9)
      * @param string[] $errors
      */
     private function __construct(
