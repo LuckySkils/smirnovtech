@@ -292,6 +292,15 @@ class ChatJourneyTest extends TestCase
         $this->assertSame('Опишите, пожалуйста, своими словами, что это были за покупки.', $this->last($p)['text']);
     }
 
+    public function test_v18_chat_simple_text_follows_simple_mode_view(): void
+    {
+        config(['decomposition.simple_mode_view' => 'methodology']);
+        $this->say('докупили оборудование для новых сотрудников на 1 млн');
+
+        $m = collect($this->props()['chat'])->firstWhere('kind', 'analysis');
+        $this->assertSame('Операция 2 · 1 млн: Развитие: рост потребления действующего клиента — докупка в дополнение к имеющемуся · докупки для новых сотрудников.', $m['simpleText']);
+    }
+
     public function test_v16_analysis_has_simple_text_with_code_reason(): void
     {
         $this->say('докупили оборудование для новых сотрудников на 1 млн');

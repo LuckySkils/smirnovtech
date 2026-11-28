@@ -218,7 +218,11 @@ final class OperationChat
         $head = "Операция {$this->number($op)} · ".self::money($op->seed->amount).': ';
         $text = $head.$c->taskStage->label().' · '.$what.'. Почему: '.$c->rationale;
         // SPEC v1.6 п. 3: в простом режиме — фраза кода про этап + summary, без пояснения модели.
-        $simple = $head.($c->taskReason ?? $c->taskStage->label()).' · '.$what.'.';
+        // SPEC v1.8 п. 4: этап — в виде простого режима из конфига (simple_mode_view), как на плашке и в декомпозиции.
+        $simpleReason = config('decomposition.simple_mode_view') === 'methodology'
+            ? ($c->methodologyReason ?? $c->methodologyStage->label())
+            : ($c->taskReason ?? $c->taskStage->label());
+        $simple = $head.$simpleReason.' · '.$what.'.';
         $this->state->addChat('system', 'analysis', $text, $id, null, $simple);
 
         if ($op->status === OperationStatus::NeedsClarification) {
