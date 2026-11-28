@@ -4,6 +4,15 @@
  * Параметры декомпозиции и сценария (SPEC §5.4, §5.5). Типичная правка на демо — здесь.
  * Проценты — в bp (1% = 100).
  */
+$fractionToBp = static function (mixed $value, float $default): int {
+    $f = is_numeric($value) ? (float) $value : $default;
+    if ($f <= 0 || $f > 10) {
+        $f = $default;
+    }
+
+    return (int) round($f * 10000);
+};
+
 return [
     'baseline_path' => resource_path('methodology/baseline.json'),
     'rulebook_path' => resource_path('methodology/rulebook.md'),
@@ -24,10 +33,11 @@ return [
     // Невалидное значение -> task.
     'simple_mode_view' => env('DECOMPOSITION_SIMPLE_MODE_VIEW', 'task'),
 
+    // Пороги задаются долями (0.25 = 25%) в .env и переводятся в bp (1% = 100). Неверное значение → значение по умолчанию.
     'thresholds' => [
-        // W1: любая величина сценария отклонилась от факта больше чем на столько
-        'w1_deviation_bp' => 2500,
-        // Вывод «низкая устойчивость»: доля новых продаж больше
-        'insight_new_share_bp' => 5000,
+        // W1: отклонение от факта, после которого план считается оторванным от факта
+        'w1_deviation_bp' => $fractionToBp(env('SCENARIO_W1_THRESHOLD'), 0.25),
+        // Вывод «низкая устойчивость»: доля новых продаж в выручке больше этой
+        'insight_new_share_bp' => $fractionToBp(env('INSIGHT_NEW_SHARE_THRESHOLD'), 0.5),
     ],
 ];
