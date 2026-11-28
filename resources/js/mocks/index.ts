@@ -2,7 +2,8 @@
 // a — ничего не разобрано; b — вид task, op1/op2 подтверждены, op3 ждёт уточнения;
 // c — вид methodology: расхождение видов, конфликт с baseline, сценарий с предупреждениями;
 // d — ошибки: разбор упал, конфликт с baseline у предложения, ошибка валидации сценария.
-import type { ChatMessage, Classification, FlowProps, Insights, Operation } from '../types';
+import stageDefinitions from '../../methodology/stage-definitions.json';
+import type { ChatMessage, Classification, FlowProps, Insights, Operation, StageDefinitions } from '../types';
 import {
     baseline,
     decomposition,
@@ -17,7 +18,15 @@ import {
     warningText,
 } from './shared';
 
-const common = { baseline, rulebook, labels, chat: [] as ChatMessage[], slotsFree: [] as string[] };
+const common = {
+    baseline,
+    rulebook,
+    labels,
+    chat: [] as ChatMessage[],
+    slotsFree: [] as string[],
+    simpleModeView: 'task' as const,
+    stageDefinitions: stageDefinitions satisfies StageDefinitions,
+};
 
 const NEW_SHARE = '67% выручки дают новые продажи: при падении притока выручка упадёт так же (низкая устойчивость)';
 const NO_RETENTION_METRICS = 'Без них нельзя оценить удержание: клиенты на начало периода, отток, конверсия в удержание';

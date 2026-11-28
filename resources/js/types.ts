@@ -212,6 +212,10 @@ export interface Rule {
     text: string;
 }
 
+/** Этапы, у которых есть определение (всё, кроме «не разобрано»). */
+export type DefinedStage = Exclude<Stage, 'unclear'>;
+export type StageDefinitions = Record<DefinedStage, string>;
+
 export interface FlowProps {
     baseline: Baseline;
     rulebook: Rule[];
@@ -227,6 +231,10 @@ export interface FlowProps {
     /** id слотов без описания из чата. */
     slotsFree: string[];
     view: Policy;
+    /** SPEC v1.8 п. 4: вид простого режима из config (decomposition.simple_mode_view). */
+    simpleModeView: Policy;
+    /** SPEC v1.8 п. 3: определения этапов по методологии (resources/methodology/stage-definitions.json). */
+    stageDefinitions: StageDefinitions;
     decomposition: Record<Policy, Decomposition>;
     insights: Record<Policy, Insights>;
     policyDiff: PolicyDiff;

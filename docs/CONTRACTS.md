@@ -192,6 +192,10 @@ type FlowProps = {
   chat: ChatMessage[];                // v1.2 §5.3a: лента чата операций (в сессии)
   slotsFree: string[];                // id слотов с userText = null
   view: 'task' | 'methodology';
+  simpleModeView: 'task' | 'methodology'; // v1.8: config decomposition.simple_mode_view (env DECOMPOSITION_SIMPLE_MODE_VIEW),
+                                      // невалидное -> task; простой режим целиком в этом виде, UI шлёт POST /view при расхождении
+  stageDefinitions: { acquisition: string; retention: string; development: string; reactivation: string };
+                                      // v1.8: resources/methodology/stage-definitions.json — определения этапов (простой режим)
   decomposition: { task: Decomposition; methodology: Decomposition };
   insights: { task: Insights; methodology: Insights };
   policyDiff: PolicyDiff;
