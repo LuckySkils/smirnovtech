@@ -73,7 +73,7 @@ export default function OperationChat({ props }: { props: FlowProps }) {
                     <textarea
                         className="min-h-[2.5rem] flex-1 resize-y rounded-md border border-line-strong bg-raised p-2 text-sm text-fg"
                         rows={2}
-                        placeholder="Опишите операцию и её сумму…"
+                        placeholder="Например: 1 млн — клиенты продлили годовое обслуживание"
                         value={text}
                         onChange={(e) => setText(e.target.value)}
                         onKeyDown={onKey}
