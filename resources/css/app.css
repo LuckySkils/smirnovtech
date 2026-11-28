@@ -52,3 +52,53 @@ body {
     background-color: var(--color-canvas);
     color: var(--color-fg);
 }
+
+/*
+ * Ползунок сценария с фиксированной шириной бегунка (--thumb). Нативная ширина у браузеров разная,
+ * а отметка факта считается по той же формуле, что и центр бегунка:
+ * left = p × (100% − thumb) + thumb / 2, где p = (значение − min) / (max − min).
+ */
+.range-slider {
+    --thumb: 16px;
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: var(--thumb);
+    background: transparent;
+    cursor: pointer;
+}
+.range-slider:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+.range-slider::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--color-line-strong);
+}
+.range-slider::-moz-range-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--color-line-strong);
+}
+.range-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: var(--thumb);
+    height: var(--thumb);
+    margin-top: calc((4px - var(--thumb)) / 2);
+    border: none;
+    border-radius: 50%;
+    background: var(--color-accent);
+}
+.range-slider::-moz-range-thumb {
+    width: var(--thumb);
+    height: var(--thumb);
+    border: none;
+    border-radius: 50%;
+    background: var(--color-accent);
+}
+.range-slider:focus-visible {
+    outline: 2px solid var(--color-info-line);
+    outline-offset: 2px;
+}

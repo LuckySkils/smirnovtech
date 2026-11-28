@@ -24,6 +24,8 @@ const ranges = {
 } satisfies Record<string, SliderSpec>;
 
 const clamp = (v: number, { min, max }: SliderSpec) => Math.min(max, Math.max(min, v));
+/** Ширина бегунка ползунка — совпадает с --thumb в .range-slider (resources/css/app.css). */
+const THUMB_PX = 16;
 
 interface Form {
     targetProfit: number; // млн
@@ -233,7 +235,11 @@ function Slider({
     disabled,
     threshold,
 }: FieldProps & { label: string; spec: SliderSpec; fact: number; digits: number; suffix: string; threshold?: number }) {
-    const pos = ((clamp(fact, spec) - spec.min) * 100) / (spec.max - spec.min);
+    // Та же формула, что у центра бегунка (.range-slider, --thumb = 16px): p × (100% − thumb) + thumb / 2.
+    const p = (clamp(fact, spec) - spec.min) / (spec.max - spec.min);
+    const markLeft = `calc(${p} * (100% - ${THUMB_PX}px) + ${THUMB_PX / 2}px)`;
+    // Подпись рядом с треугольником не должна уходить за край на узком окне: у краёв выравниваем её внутрь.
+    const labelShift = p < 0.2 ? '0%' : p > 0.8 ? '-100%' : '-50%';
     const unit = suffix === '%' ? '%' : ` ${suffix}`;
     // Прирост к факту — только у рычагов с порогом (конверсия, чеки); у долей не показываем.
     const dev = threshold === undefined ? null : deviationOf(value, fact);
@@ -255,7 +261,7 @@ function Slider({
             <input
                 type="range"
                 aria-label={label}
-                className="mt-1 w-full accent-accent"
+                className="range-slider mt-1"
                 min={spec.min}
                 max={spec.max}
                 step={spec.step}
@@ -268,9 +274,21 @@ function Slider({
                 }}
             />
             {/* Отметка факта на шкале */}
-            <span className="relative block h-5 text-xs text-muted">
-                <span className="absolute top-0 -translate-x-1/2 whitespace-nowrap" style={{ left: `${pos}%` }}>
-                    ▲ факт {toInput(fact, digits)}
+            <span className="relative block h-8 text-xs text-muted">
+                {/* Центр треугольника — ровно под центром бегунка при значении = факт. */}
+                <span
+                    className="absolute top-0 leading-none"
+                    style={{ left: markLeft, transform: 'translateX(-50%)' }}
+                    aria-hidden="true"
+                    data-testid="fact-mark"
+                >
+                    ▲
+                </span>
+                <span
+                    className="absolute top-3.5 whitespace-nowrap"
+                    style={{ left: markLeft, transform: `translateX(${labelShift})` }}
+                >
+                    факт {toInput(fact, digits)}
                     {unit}
                 </span>
             </span>
