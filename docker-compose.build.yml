@@ -1,0 +1,6 @@
+# Локальная сборка из исходников вместо готового образа из GHCR:
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+services:
+  app:
+    image: smirnovtech:local
+    build: .
