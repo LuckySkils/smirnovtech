@@ -3,7 +3,7 @@
 // полоса структуры и определения этапов (v1.8 п. 3). Блоков «Что сделать / посчитать дальше» нет (v1.8 п. 1),
 // таблица метрик со статусами — только в режиме разработчика.
 import { percent } from '../../lib/format';
-import { short, simpleShownStages, simpleStageName } from '../../lib/simple';
+import { methodologyDiffLine, short, simpleShownStages, simpleStageName } from '../../lib/simple';
 import type { FlowProps, Stage } from '../../types';
 import { stageColor } from '../ui';
 
@@ -11,6 +11,8 @@ export default function SimpleDecomposition({ props }: { props: FlowProps }) {
     // Вид простого режима — из config, даже пока POST /view ещё в пути.
     const d = props.decomposition[props.simpleModeView];
     const shown = simpleShownStages(d);
+    // Цифры по правилу задания — одной строкой, что меняет методология. Без расхождения строки нет.
+    const diffLine = props.simpleModeView === 'task' ? methodologyDiffLine(props.policyDiff) : null;
 
     return (
         <div>
@@ -36,6 +38,8 @@ export default function SimpleDecomposition({ props }: { props: FlowProps }) {
                     </div>
                 ))}
             </dl>
+
+            {diffLine && <p className="mt-3 text-sm text-fg-soft">{diffLine}</p>}
         </div>
     );
 }

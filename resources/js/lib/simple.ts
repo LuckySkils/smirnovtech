@@ -20,6 +20,40 @@ export function simpleShownStages(d: Decomposition): DefinedStage[] {
     return reactivation > 0 ? ['acquisition', 'retention', 'development', 'reactivation'] : ['acquisition', 'retention', 'development'];
 }
 
+/** Этап в родительном падеже — «из удержания». */
+const stageGenitive: Record<Stage, string> = {
+    acquisition: 'новых',
+    retention: 'удержания',
+    development: 'развития',
+    reactivation: 'возврата',
+    unclear: 'не разобранного',
+};
+
+/**
+ * Строка о расхождении с методологией под определениями этапов (простой режим, вид task).
+ * «Цифры — по правилу вашей CRM. По методологии 1 млн из удержания — развитие, 0,5 млн — возврат.»
+ * Суммы группируются по паре этапов (задание → методология); «из …» не повторяется подряд. Расхождения нет — null.
+ */
+export function methodologyDiffLine(diff: FlowProps['policyDiff']): string | null {
+    const groups: { from: Stage; to: Stage; amount: number }[] = [];
+    for (const it of diff.items) {
+        if (it.taskStage === it.methodologyStage || it.amount <= 0) continue;
+        const g = groups.find((x) => x.from === it.taskStage && x.to === it.methodologyStage);
+        if (g) g.amount += it.amount;
+        else groups.push({ from: it.taskStage, to: it.methodologyStage, amount: it.amount });
+    }
+    if (groups.length === 0) return null;
+    groups.sort((a, b) => order(a.from) - order(b.from) || order(a.to) - order(b.to));
+    const parts = groups.map((g, i) => {
+        const from = i > 0 && groups[i - 1].from === g.from ? '' : ` из ${stageGenitive[g.from]}`;
+        return `${short(g.amount)}${from} — ${simpleStageName[g.to].toLowerCase()}`;
+    });
+    return `Цифры — по правилу вашей CRM. По методологии ${parts.join(', ')}.`;
+}
+
+const stageOrder: Stage[] = ['acquisition', 'retention', 'development', 'reactivation', 'unclear'];
+const order = (s: Stage) => stageOrder.indexOf(s);
+
 /** 18 000 000 → «18 млн», 4 500 000 → «4,5 млн», 100 000 → «100 тыс.». */
 export function short(rub: number): string {
     return money(rub, false).replace(/,0 млн$/, ' млн');
