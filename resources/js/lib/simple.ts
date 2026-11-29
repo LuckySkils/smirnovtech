@@ -32,12 +32,14 @@ const stageGenitive: Record<Stage, string> = {
 /**
  * Строка о расхождении с методологией под определениями этапов (простой режим, вид task).
  * «Цифры — по правилу вашей CRM. По методологии 1 млн из удержания — развитие, 0,5 млн — возврат.»
- * Суммы группируются по паре этапов (задание → методология); «из …» не повторяется подряд. Расхождения нет — null.
+ * Суммы группируются по паре этапов (задание → методология); «из …» не повторяется подряд.
+ * Этап по методологии «не разобрано» не показываем; других расхождений нет — null.
  */
 export function methodologyDiffLine(diff: FlowProps['policyDiff']): string | null {
     const groups: { from: Stage; to: Stage; amount: number }[] = [];
     for (const it of diff.items) {
-        if (it.taskStage === it.methodologyStage || it.amount <= 0) continue;
+        // Только суммы, у которых методология определяет другой этап; «не разобрано» в строку не попадает.
+        if (it.taskStage === it.methodologyStage || it.methodologyStage === 'unclear' || it.amount <= 0) continue;
         const g = groups.find((x) => x.from === it.taskStage && x.to === it.methodologyStage);
         if (g) g.amount += it.amount;
         else groups.push({ from: it.taskStage, to: it.methodologyStage, amount: it.amount });
